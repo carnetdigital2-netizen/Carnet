@@ -1,0 +1,759 @@
+/* extras.js : démarrage guidé, démo, relances, conseils, dictée, pages légales, cloud */
+(function(){
+var SUPPORT_WA='237656442067';      // numéro WhatsApp de support
+var APP_NAME='Mon Carnet Digital';
+var OWNER_NAME='L’éditeur de l’application';
+var XV={};                           // vues supplémentaires
+var _r0=render0,_home=vHome,_more=vMore,_sales=vSales,_save=save;
+
+/* ---------- rendu des vues supplémentaires ---------- */
+render0=function(){
+  if(!locked&&XV[tab]){
+    var t=tab;tab='more';_r0();tab=t;
+    $('app').innerHTML=langBtn()+XV[t]();
+    return;
+  }
+  _r0();
+};
+function back(t){return '<button class="ghost small" onclick="go(\''+(t||'more')+'\')" style="margin-bottom:8px">← Retour</button>'}
+function T(s){return typeof tr==='function'?tr(s):s}
+function wa(num,text){var n=String(num||'').replace(/\D/g,'');if(n.length===9)n='237'+n;return 'https://wa.me/'+n+'?text='+encodeURIComponent(text)}
+
+/* ---------- données de démo ---------- */
+window.loadDemo=function(){
+  if(S.sales.length||S.products.length||S.clients.length)return;
+  var t=today(),c1=uid(),c2=uid(),p1=uid(),p2=uid(),p3=uid(),p4=uid();
+  S.shop='Boutique Démo';
+  S.products=[
+    {id:p1,name:'Riz 25kg',qty:12,min:5,price:18000,cost:15500},
+    {id:p2,name:'Huile 1L',qty:3,min:5,price:1500,cost:1200},
+    {id:p3,name:'Savon',qty:40,min:10,price:300,cost:200},
+    {id:p4,name:'Sucre 1kg',qty:2,min:5,price:800,cost:650}];
+  S.clients=[
+    {id:c1,name:'Maman Josiane',phone:'677000001',balance:12500,due:addDays(t,-3),history:[{d:addDays(t,-6),t:'dette',a:12500,n:'Riz + huile'}]},
+    {id:c2,name:'Papa Eric',phone:'677000002',balance:8000,history:[{d:t,t:'dette',a:8000,n:'Sucre et savon'}]}];
+  S.sales=[
+    {id:uid(),date:t,label:'Riz 25kg x1',amount:18000,pid:p1,qty:1,cid:'',time:'08:40',emp:'',cost:15500,nc:0},
+    {id:uid(),date:t,label:'Huile 1L x4',amount:6000,pid:p2,qty:4,cid:'',time:'09:15',emp:'',cost:4800,nc:0},
+    {id:uid(),date:t,label:'Savon x5',amount:1500,pid:p3,qty:5,cid:'',time:'10:02',emp:'',cost:1000,nc:0},
+    {id:uid(),date:t,label:'Riz + huile',amount:12500,pid:'',qty:1,cid:c1,time:'10:30',emp:'',cost:0,nc:1,client:'Maman Josiane'}];
+  S.exp=[{id:uid(),date:t,label:'Transport',amount:2000}];
+  S.onb=1;save();
+};
+window.startDemo=function(){loadDemo();go('home');note('Exemple chargé. Effacez-le dans Plus quand vous voulez.')};
+
+/* ---------- démarrage guidé (3 étapes) ---------- */
+var OB={step:1,rows:[{},{},{}]};
+function needOnb(){return !S.onb&&!S.shop&&!S.sales.length&&!S.products.length&&!S.clients.length&&role!=='emp'}
+window.obNext=function(){
+  if(OB.step===1){
+    var n=$('ob-shop').value.trim();
+    if(!n){note('Indiquez le nom de la boutique.');return}
+    S.shop=n;save();OB.step=2;render();return;
+  }
+  if(OB.step===2){
+    var added=0;
+    for(var i=0;i<3;i++){
+      var nm=($('ob-n'+i).value||'').trim(),pr=parseFloat($('ob-p'+i).value),q=parseInt($('ob-q'+i).value,10);
+      if(!nm)continue;
+      S.products.push({id:uid(),name:nm,qty:isNaN(q)?0:q,min:3,price:isNaN(pr)?0:pr,cost:0});added++;
+    }
+    save();OB.step=3;render();return;
+  }
+};
+window.obSkip=function(){S.onb=1;save();go('home')};
+window.obFinish=function(){S.onb=1;save();go('sales')};
+function vOnb(){
+  var h='<h1>Bienvenue 👋</h1><p class="sub">Étape '+OB.step+' sur 3. Cela prend 1 minute.</p>';
+  if(OB.step===1){
+    h+='<div class="card"><div class="t">Comment s’appelle votre boutique ?</div><label>Nom de la boutique</label><input id="ob-shop" placeholder="Ex. Boutique Adèle"><button class="full" onclick="obNext()">Continuer</button></div>';
+  }else if(OB.step===2){
+    h+='<div class="card"><div class="t">Vos 3 premiers produits</div><p class="m">Vous pourrez en ajouter d’autres dans Stock. Laissez vide pour passer.</p>';
+    for(var i=0;i<3;i++)h+='<label>Produit '+(i+1)+'</label><input id="ob-n'+i+'" placeholder="Ex. Sucre 1 kg"><div class="row"><input id="ob-p'+i+'" type="number" inputmode="numeric" placeholder="Prix de vente"><input id="ob-q'+i+'" type="number" inputmode="numeric" placeholder="Quantité"></div>';
+    h+='<button class="full" onclick="obNext()">Continuer</button></div>';
+  }else{
+    h+='<div class="card"><div class="t">C’est prêt ✅</div><p class="m">Enregistrez maintenant votre première vente. Le stock et les dettes se mettent à jour tout seuls.</p><button class="full" onclick="obFinish()">Ajouter ma première vente</button></div>';
+  }
+  if(OB.step<3)h+='<button class="ghost full" onclick="obSkip()">Passer, je ferai plus tard</button>';
+  h+='<button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button><button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>';
+  return h;
+}
+
+/* ---------- fiabilité client + relances groupées ---------- */
+function nrm(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').trim()}
+function rel(c){
+  var h=c.history||[],pay=h.filter(function(x){return x.t==='paiement'}).length,dt=h.filter(function(x){return x.t==='dette'}).length;
+  if(late(c))return {t:'À risque',k:'neg',w:3};
+  if(pay>=2)return {t:'Fiable',k:'pos',w:1};
+  if(c.balance>0&&dt>=1&&pay===0)return {t:'À surveiller',k:'',w:2};
+  return {t:'Nouveau',k:'',w:2};
+}
+window.bumpRel=function(id){S.rel=S.rel||{};S.rel[id]=(S.rel[id]||0)+1;save();setTimeout(render,600)};
+function relMsg(c){
+  var n=(S.rel&&S.rel[c.id])||0,sh=S.shop||'la boutique',a=fmt(c.balance),nm=c.name;
+  if(n===0)return 'Bonjour '+nm+', petit rappel amical : votre solde chez '+sh+' est de '+a+'. Merci de passer régler quand vous pouvez.';
+  if(n===1)return 'Bonjour '+nm+', nous vous avons déjà écrit : votre solde chez '+sh+' est toujours de '+a+'. Merci de régler cette semaine ou de nous dire quand vous pouvez payer.';
+  return 'Bonjour '+nm+', dernier rappel : '+a+' restent à payer chez '+sh+'. Merci de régler dès aujourd’hui ou de nous contacter pour un arrangement. Sans réponse, nous ne pourrons plus accorder de crédit.';
+}
+XV.relance=function(){
+  var l=S.clients.filter(function(c){return c.balance>0}).sort(function(a,b){return (late(b)?1:0)-(late(a)?1:0)||b.balance-a.balance});
+  var h=back('debts')+'<h1>Relances</h1><p class="sub">Un clic par client. Le ton monte d’un cran à chaque relance.</p>';
+  h+='<div class="card">';
+  h+=l.length?l.map(function(c){
+    var r=rel(c),n=(S.rel&&S.rel[c.id])||0,tone=n===0?'amical':(n===1?'ferme':'dernier rappel');
+    var btn=c.phone?'<a class="btn small" style="padding:6px 10px;font-size:14px" target="_blank" rel="noopener" onclick="bumpRel(\''+c.id+'\')" href="'+wa(c.phone,relMsg(c))+'">Relancer</a>':'<span class="m">Pas de numéro</span>';
+    return '<div class="item"><div><div class="t">'+esc(c.name)+'</div><div class="m"><span class="tag"'+(r.k==='neg'?' style="background:#f6d5d2;color:var(--red)"':'')+'>'+r.t+'</span> · ton : '+tone+(late(c)?' · en retard':'')+'</div></div><div style="text-align:right"><div class="amt neg">'+fmt(c.balance)+'</div>'+btn+'</div></div>';
+  }).join(''):'<div class="empty">Aucun client ne vous doit d’argent. 👏</div>';
+  return h+'</div><p class="m">Fiabilité : « Fiable » = au moins 2 paiements sans retard. « À risque » = date promise dépassée.</p>';
+};
+
+/* ---------- conseil de la semaine ---------- */
+function weekTip(){
+  if(S.sales.length<3)return '';
+  var from=addDays(today(),-7),q={},cr=0,tot=0;
+  S.sales.forEach(function(s){if(s.date>=from){tot+=s.amount;if(s.client)cr+=s.amount;if(s.pid)q[s.pid]=(q[s.pid]||0)+(s.qty||1)}});
+  var best=Object.keys(q).sort(function(a,b){return q[b]-q[a]})[0],bp=S.products.filter(function(p){return p.id===best})[0];
+  var low=S.products.filter(function(p){return p.qty<=p.min});
+  if(bp&&bp.qty<=bp.min)return '📈 '+esc(bp.name)+' est votre produit le plus vendu cette semaine et il est presque fini ('+bp.qty+'). Recommandez-le vite.';
+  if(low.length)return '📦 À recommander bientôt : '+low.slice(0,3).map(function(p){return esc(p.name)}).join(', ')+'.';
+  if(tot>0&&cr/tot>0.4)return '⚠️ '+Math.round(cr/tot*100)+' % de vos ventes de la semaine sont à crédit. Relancez vos clients avant de faire de nouveaux crédits.';
+  if(bp)return '⭐ Produit star de la semaine : '+esc(bp.name)+' ('+q[best]+' vendus). Gardez toujours du stock.';
+  return '';
+}
+
+/* ---------- accueil ---------- */
+vHome=function(){
+  if(!S.onb&&(OB.on||needOnb())){OB.on=true;return vOnb()}
+  var h=_home(),top='',tail='';
+  if(!S.sales.length&&role!=='emp')top+='<div class="card" style="border-color:var(--gold)"><div class="t">Commencez ici</div><p class="m">Notez votre première vente en 10 secondes.</p><button class="full" style="margin-top:0" onclick="go(\'sales\')">Ajouter ma première vente</button>'+'<button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button>'+((!S.products.length&&!S.clients.length)?'<button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>':'')+'</div>';
+  var tip=weekTip();if(tip&&role!=='emp')top+='<div class="card"><div class="t">Conseil de la semaine</div><p class="m" style="margin:4px 0 0">'+tip+'</p></div>';
+  var nd=S.clients.filter(function(c){return c.balance>0}).length;
+  if(nd&&role!=='emp')tail+='<button class="ghost full" onclick="go(\'relance\')">📲 Relancer mes clients ('+nd+')</button>';
+  var nl=S.clients.filter(late).length,tdebt=totalDebt();
+  h=h.replace(/(<div class="big">)([^<]*?)\s?FCFA(<\/div>)/,'$1$2 <i>FCFA</i>$3');
+  if(tdebt>0&&role!=='emp')h=h.replace('</div></div><div class="grid">','</div><div class="hero-row"><span class="late-chip">'+(nl?nl+' client'+(nl>1?'s':'')+' en retard':'Aucun retard')+'</span><button onclick="go(\'relance\')">Relancer</button></div></div><div class="grid">');
+  h=h.replace('<div class="card"><b class="neg">'+nl+' client','<div class="card" style="display:none"><b class="neg">'+nl+' client');
+  var i=h.indexOf('<div class="hero">');
+  return h.slice(0,i)+top+h.slice(i)+tail+'<button class="fab" onclick="go(\'sales\')">'+IC.plus+'Nouvelle vente</button>';
+};
+
+/* ---------- dictée vocale ---------- */
+var NUM={un:1,une:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9,dix:10};
+function parseVoice(t){
+  t=nrm(t);var m=/^(\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix)\s+(.+?)(?:\s+(?:a|pour|chez)\s+(.+))?$/.exec(t);
+  if(!m)return {item:t,qty:1,who:''};
+  return {qty:/^\d+$/.test(m[1])?parseInt(m[1],10):NUM[m[1]],item:m[2],who:m[3]||''};
+}
+var listening=false;
+function applyText(txt,soft){
+  var v=parseVoice(txt);
+  var p=S.products.filter(function(x){var a=nrm(x.name);return v.item.indexOf(a)>-1||a.indexOf(v.item.replace(/s$/,''))>-1||a.split(' ').some(function(w){return w.length>2&&v.item.indexOf(w)>-1})})[0];
+  if(soft&&!p)return false;
+  if($('sq'))$('sq').value=v.qty;
+  if(p&&$('sp')){$('sp').value=p.id;if($('sl'))$('sl').value=p.name+' x'+v.qty}
+  else if($('sl'))$('sl').value=txt;
+  if(typeof calc==='function')calc();
+  if(v.who){var c=S.clients.filter(function(x){var a=nrm(x.name);return a.indexOf(v.who)>-1||v.who.indexOf(a)>-1})[0];if(c&&$('sc')){$('sc').value=c.id;cartCid=c.id}}
+  return true;
+}
+function setMic(on){var m=$('micbtn');if(m)m.innerHTML=on?'🎤 Je vous écoute… parlez maintenant':'🎤 Dicter la vente'}
+function inFrame(){try{return window.top!==window.self}catch(e){return true}}
+function micFallback(msg){if(inFrame())msg='Cette page de test bloque le micro. Ouvrez l’application directement dans Chrome pour dicter. En attendant, utilisez le micro de votre clavier dans « Description ».';note(msg);var d=$('sl');if(d)try{d.focus()}catch(e){}}
+window.dictate=function(){
+  if(listening)return;
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){micFallback('Dictée non disponible ici. Tapez dans « Description » et utilisez le micro de votre clavier.');return}
+  var r=new SR(),got=false,failed=false;r.lang='fr-FR';r.interimResults=false;r.maxAlternatives=1;
+  listening=true;setMic(true);
+  r.onresult=function(e){got=true;var txt=e.results[0][0].transcript;applyText(txt,false);note('Entendu : « '+txt+' ». Vérifiez puis appuyez sur Enregistrer.')};
+  r.onerror=function(e){failed=true;var c=e&&e.error;
+    if(c==='not-allowed'||c==='service-not-allowed')micFallback('Micro bloqué. Autorisez le micro pour ce site dans Chrome, ou utilisez le micro de votre clavier dans « Description ».');
+    else if(c==='no-speech')note('Je n’ai rien entendu. Appuyez une seule fois, puis parlez tout de suite.');
+    else if(c==='network')note('La dictée demande une connexion internet.');
+    else if(c!=='aborted')micFallback('Dictée impossible. Utilisez le micro de votre clavier dans « Description ».')};
+  r.onend=function(){listening=false;setMic(false);if(!got&&!failed)note('Je n’ai rien entendu. Appuyez une seule fois, puis parlez tout de suite.')};
+  try{r.start()}catch(e){listening=false;setMic(false);micFallback('Dictée impossible. Utilisez le micro de votre clavier dans « Description ».')}
+};
+/* micro du clavier : la description est analysée quand on quitte le champ */
+document.addEventListener('change',function(e){
+  if(e.target&&e.target.id==='sl'&&$('sp')&&!$('sp').value&&e.target.value.trim()){
+    if(applyText(e.target.value.trim(),true))note('Produit reconnu. Vérifiez puis appuyez sur Enregistrer.');
+  }
+});
+vSales=function(){
+  var h=_sales(),b='<button id="micbtn" class="ghost full" style="margin:0 0 6px" onclick="dictate()">🎤 Dicter la vente</button>';
+  return h.replace('<label>Description</label>',b+'<label>Description</label>');
+};
+
+/* ---------- pages légales ---------- */
+XV.cgu=function(){return back()+'<h1>Conditions d’utilisation</h1><p class="sub">Dernière mise à jour : décembre 2026</p><div class="card"><p class="m"><b>1. Service.</b> '+APP_NAME+' aide un commerçant à noter ses ventes, son stock et les dettes de ses clients. Ce n’est ni un logiciel comptable officiel ni un conseil financier.</p><p class="m"><b>2. Vos données.</b> Elles restent sur votre téléphone. Si vous activez la sauvegarde cloud, une copie chiffrée en transit est stockée à votre nom. Faites des sauvegardes régulières : en cas de perte du téléphone sans sauvegarde cloud, les données ne peuvent pas être récupérées.</p><p class="m"><b>3. Abonnement Pro.</b> Le Pro coûte 1 500 FCFA par mois, payé par mobile money. Aucun remboursement après activation du code, sauf erreur de notre part. Sans Pro, vos ventes, stock et dettes restent accessibles.</p><p class="m"><b>4. Responsabilité.</b> Vous êtes responsable de l’exactitude de ce que vous saisissez et des messages que vous envoyez à vos clients. Le service est fourni « en l’état », sans garantie de disponibilité continue.</p><p class="m"><b>5. Attestation d’activité.</b> Elle est générée à partir de vos propres saisies. Elle n’est pas certifiée et ne remplace pas un document comptable.</p><p class="m"><b>6. Contact.</b> Questions : WhatsApp au +'+SUPPORT_WA+'.</p></div>'};
+XV.privacy=function(){return back()+'<h1>Confidentialité</h1><p class="sub">Dernière mise à jour : décembre 2026</p><div class="card"><p class="m"><b>Ce que nous collectons.</b> Sans compte : rien. Vos données restent dans votre téléphone. Avec la sauvegarde cloud : votre e-mail et une copie de vos données (ventes, stock, clients, dépenses).</p><p class="m"><b>Pourquoi.</b> Uniquement pour vous permettre de retrouver vos données et vérifier votre abonnement. Nous ne vendons pas vos données et ne les partageons pas.</p><p class="m"><b>Vos clients.</b> Les noms et numéros que vous saisissez sont ceux de vos propres clients. Utilisez-les seulement pour votre commerce, comme les rappels de paiement.</p><p class="m"><b>Messages WhatsApp.</b> Ils s’ouvrent dans WhatsApp sur votre téléphone. Nous ne les lisons pas.</p><p class="m"><b>Suppression.</b> « Effacer toutes les données » (dans Plus) vide votre téléphone. Pour supprimer aussi la copie cloud, écrivez-nous sur WhatsApp au +'+SUPPORT_WA+'.</p></div>'};
+
+/* ---------- sauvegarde cloud (Supabase) + abonnement vérifié par serveur ---------- */
+var CLOUD={url:'',key:''};   // à remplir : voir GUIDE-CLOUD.md
+function cs(){try{return JSON.parse(localStorage.getItem('carnet_cloud'))||{}}catch(e){return{}}}
+function scs(o){try{localStorage.setItem('carnet_cloud',JSON.stringify(o))}catch(e){}}
+function cfg(){return !!(CLOUD.url&&CLOUD.key)}
+function tok(){
+  var c=cs();if(!c.token)return Promise.reject();
+  if(Date.now()<(c.exp||0)-60000)return Promise.resolve(c.token);
+  return fetch(CLOUD.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:c.refresh})})
+   .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){c.token=j.access_token;c.refresh=j.refresh_token;c.exp=Date.now()+j.expires_in*1000;scs(c);return c.token});
+}
+function api(path,opt){
+  return tok().then(function(t){opt=opt||{};opt.headers=Object.assign({apikey:CLOUD.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},opt.headers||{});return fetch(CLOUD.url+path,opt)});
+}
+function exportData(){var o=Object.assign({},S,{pin:'',epin:'',ntfy:''});o.products=S.products.map(function(p){var q=Object.assign({},p);delete q.pic;return q});return o}
+window.cloudSend=function(){
+  var e=$('cl-email').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){note('Adresse e-mail non valide.');return}
+  fetch(CLOUD.url+'/auth/v1/otp',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({email:e,create_user:true})})
+   .then(function(r){if(!r.ok)throw 0;var c=cs();c.pending=e;scs(c);render();note('Code envoyé à '+e+'. Regardez vos e-mails (et les spams).')}).catch(function(){note('Envoi impossible. Vérifiez la connexion.')});
+};
+window.cloudVerify=function(){
+  var c=cs(),code=$('cl-code').value.trim();if(!code)return;
+  fetch(CLOUD.url+'/auth/v1/verify',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({type:'email',email:c.pending,token:code})})
+   .then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){scs({email:c.pending,uid:j.user&&j.user.id,token:j.access_token,refresh:j.refresh_token,exp:Date.now()+j.expires_in*1000});render();note('Connecté. Appuyez sur Sauvegarder maintenant.');cloudSub(true)})
+   .catch(function(){note('Code incorrect ou expiré.')});
+};
+window.cloudPush=function(silent){
+  var c=cs();if(!c.uid)return;
+  api('/rest/v1/backups?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates'},body:JSON.stringify({user_id:c.uid,data:exportData(),updated_at:new Date().toISOString()})})
+   .then(function(r){if(!r.ok)throw 0;c=cs();c.last=new Date().toISOString();scs(c);if(!silent){render();note('Sauvegarde cloud faite.')}}).catch(function(){if(!silent)note('Sauvegarde impossible pour le moment.')});
+};
+window.cloudPull=function(){
+  ask('clpull','Cela remplace les données de ce téléphone.',function(){
+    api('/rest/v1/backups?select=data,updated_at&limit=1').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){
+      if(!a.length){note('Aucune sauvegarde trouvée.');return}
+      var p=a[0].data;if(!(p&&p.sales&&p.products&&p.clients))throw 0;
+      var o=S.pin,oe=S.epin,nf=S.ntfy,sd=S.sid,fi=S.first,pu=S.proUntil;
+      S=p;S.ntfy=nf||'';S.sid=sd;S.first=fi;S.proUntil=pu;S.pin=o||'';S.epin=oe||'';S.exp=S.exp||[];S.onb=1;_save();go('home');note('Données restaurées depuis le cloud.');
+    }).catch(function(){note('Restauration impossible.')});
+  });
+};
+window.cloudSub=function(silent){
+  api('/rest/v1/subscriptions?select=pro_until&limit=1').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(a){
+    var u=a[0]&&a[0].pro_until;
+    if(u&&u>(S.proUntil||'')){S.proUntil=u;_save();render();note('Pro activé jusqu’au '+dfr(u))}
+    else if(!silent)note('Aucun nouvel abonnement trouvé.');
+  }).catch(function(){if(!silent)note('Vérification impossible.')});
+};
+window.cloudOut=function(){scs({});render();note('Déconnecté.')};
+var pt=0;
+save=function(){_save();if(cfg()&&cs().uid){clearTimeout(pt);pt=setTimeout(function(){cloudPush(true)},5000)}};
+XV.cloud=function(){
+  var c=cs(),h=back()+'<h1>Sauvegarde cloud</h1><p class="sub">Retrouvez vos données si vous perdez ou changez de téléphone.</p><div class="card">';
+  if(!cfg())return h+'<p class="m">Cette fonction n’est pas encore activée sur cette version. En attendant, utilisez « Sauvegarder mes données » dans Plus.</p></div>';
+  if(c.uid){
+    h+='<div class="t">Connecté : '+esc(c.email)+'</div><p class="m">'+(c.last?'Dernière sauvegarde : '+new Date(c.last).toLocaleString('fr-FR'):'Pas encore de sauvegarde.')+' Ensuite, chaque modification est sauvegardée automatiquement.</p><button class="full" onclick="cloudPush()">Sauvegarder maintenant</button><button class="ghost full" onclick="cloudPull()">Restaurer depuis le cloud</button><button class="ghost full" onclick="cloudSub()">Vérifier mon abonnement</button><button class="ghost full" onclick="cloudOut()">Se déconnecter</button>';
+  }else if(c.pending){
+    h+='<div class="t">Entrez le code reçu par e-mail</div><label>Code</label><input id="cl-code" inputmode="numeric" autocomplete="one-time-code" placeholder="Code à 6 à 8 chiffres"><button class="full" onclick="cloudVerify()">Valider</button><button class="ghost full" onclick="scs({});render()">Changer d’e-mail</button>';
+  }else{
+    h+='<div class="t">Votre e-mail</div><p class="m">Nous vous envoyons un code, sans mot de passe.</p><label>E-mail</label><input id="cl-email" type="email" autocomplete="email" placeholder="vous@exemple.com" style="text-transform:none"><button class="full" onclick="cloudSend()">Recevoir mon code</button>';
+  }
+  return h+'</div>';
+};
+window.scs=scs;
+
+/* ---------- page Plus ---------- */
+vMore=function(){
+  var h=_more();
+  var old='<div class="card"><div class="t">Installer sur l’iPhone</div><p class="m">Dans Safari, appuyez sur Partager, puis sur « Sur l’écran d’accueil ».</p></div>';
+  var inst='<div class="card"><div class="t">Installer sur le téléphone</div><p class="m"><b>Android :</b> dans Chrome, appuyez sur ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».<br><b>iPhone :</b> dans Safari, appuyez sur Partager puis « Sur l’écran d’accueil ».</p></div>';
+  h=h.replace(old,inst);
+  var cl='<div class="card"><div class="t">Sauvegarde cloud</div><p class="m">'+(cs().uid?'Connecté : '+esc(cs().email):'Gardez vos données en sécurité même si vous changez de téléphone.')+'</p><button class="full" style="margin-top:0" onclick="go(\'cloud\')">Ouvrir</button></div>';
+  h=h.replace('<div class="card"><div class="t">Sauvegarder mes données',cl+'<div class="card"><div class="t">Sauvegarder mes données');
+  var help='<div class="card"><div class="t">Aide et informations</div><button class="ghost full" style="margin-top:8px" onclick="go(\'tuto\')">▶ Voir la vidéo (35 s)</button><a class="btn" style="display:block;margin-top:8px" target="_blank" rel="noopener" href="'+wa(SUPPORT_WA,'Bonjour, j’ai besoin d’aide avec Mon Carnet.\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid)+'">💬 Contacter le support WhatsApp</a><div class="row" style="margin-top:8px"><button class="ghost" onclick="go(\'cgu\')">Conditions</button><button class="ghost" onclick="go(\'privacy\')">Confidentialité</button></div><p class="m" style="margin:10px 0 0">Version 2.0</p></div>';
+  var k=h.lastIndexOf('<div class="card"><button class="ghost full"');
+  return k>-1?h.slice(0,k)+help+h.slice(k):h+help;
+};
+
+
+/* ---------- v2 : navigation, en-tête, bilan graphique ---------- */
+var A='fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+var IC={
+ home:'<svg viewBox="0 0 24 24" '+A+'><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+ sales:'<svg viewBox="0 0 24 24" '+A+'><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg>',
+ stock:'<svg viewBox="0 0 24 24" '+A+'><path d="M21 8l-9-5-9 5v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>',
+ debts:'<svg viewBox="0 0 24 24" '+A+'><path d="M16 20v-1a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v1"/><circle cx="10" cy="7.5" r="3.5"/><path d="M20 20v-1a4 4 0 0 0-3-3.9M16 4.1a3.5 3.5 0 0 1 0 6.8"/></svg>',
+ bilan:'<svg viewBox="0 0 24 24" '+A+'><path d="M5 20v-6M12 20V5M19 20v-9"/></svg>',
+ plus:'<svg viewBox="0 0 24 24" fill="none" stroke="#E8C15A" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>',
+ gear:'<svg viewBox="0 0 24 24" '+A+'><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'
+};
+for(var q=TABS.length-1;q>=0;q--)if(TABS[q][0]==='more')TABS.splice(q,1);
+langBtn=function(){
+  var g=role==='emp'?'':'<button class="ghost small gear" aria-label="Réglages" onclick="go(\'more\')">'+IC.gear+'</button>';
+  return '<div class="topbar"><button class="ghost small" onclick="setLang()">'+(S.lang==='en'?'Français':'English')+'</button>'+g+'</div>';
+};
+function decorateFcfa(){var l=document.querySelectorAll('.stat b,.hero .big');for(var k=0;k<l.length;k++){if(!l[k].querySelector('i')&&/ FCFA$/.test(l[k].textContent))l[k].innerHTML=l[k].textContent.replace(/ FCFA$/,' <i>FCFA</i>')}}
+function decorateNav(){
+  var bs=document.querySelectorAll('#nav button');
+  for(var k=0;k<bs.length;k++){var m=/go\('(\w+)'\)/.exec(bs[k].getAttribute('onclick')||''),sp=bs[k].querySelector('span');if(m&&IC[m[1]]&&sp)sp.innerHTML=IC[m[1]]}
+}
+var _rr=render;
+render=function(){_rr();decorateNav();decorateFcfa();if(tab==='prix'&&typeof pxPreview==='function')pxPreview()};
+
+function weekChart(){
+  var t=today(),days=[],i;
+  for(i=6;i>=0;i--)days.push(addDays(t,-i));
+  var v=days.map(function(d){return dayTotal(d)}),mx=Math.max.apply(null,v.concat([1])),pk=v.indexOf(Math.max.apply(null,v));
+  var nm=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  var svg='<svg viewBox="0 0 350 118" width="100%" role="img" aria-label="Ventes des 7 derniers jours"><line x1="0" y1="90" x2="350" y2="90" stroke="var(--line)"/>';
+  v.forEach(function(x,k){
+    var h=Math.round(x/mx*76),xx=8+k*49,fill=k===6?'var(--ink)':(k===pk&&x>0?'var(--cta)':'var(--bar)');
+    svg+='<rect x="'+xx+'" y="'+(90-h)+'" width="30" height="'+h+'" rx="6" fill="'+fill+'"/>';
+    svg+='<text x="'+(xx+15)+'" y="108" text-anchor="middle" font-size="12" fill="var(--mute)"'+(k===6?' font-weight="700"':'')+'>'+(k===6?'Auj.':nm[new Date(days[k]+'T12:00:00').getDay()])+'</text>';
+    if(x>0&&(k===pk||k===6))svg+='<text x="'+(xx+15)+'" y="'+(90-h-5)+'" text-anchor="middle" font-size="11" font-weight="600" fill="var(--ink)">'+Math.round(x/1000)+'</text>';
+  });
+  return '<div class="card"><div class="t">Ventes sur 7 jours</div><p class="m" style="margin:2px 0 8px">en milliers de FCFA</p>'+svg+'</svg></div>';
+}
+var _bilan=vBilan;
+vBilan=function(){var h=_bilan();if(h.indexOf('Fonction Pro')>-1)return h;var i=h.indexOf('<div class="grid">');return i>-1?h.slice(0,i)+weekChart()+h.slice(i):h};
+var _debts=vDebts;
+vDebts=function(){
+  var h=_debts(),n=S.clients.filter(function(c){return c.balance>0}).length,nl=S.clients.filter(late).length;
+  if(!n||role==='emp')return h;
+  var j=h.indexOf('</p>');
+  return j>-1?h.slice(0,j+4)+'<button class="full navy" style="margin:0 0 14px" onclick="go(\'relance\')">📲 '+(nl?(nl>1?'Relancer les '+nl+' retards':'Relancer le retard'):'Relancer mes clients')+'</button>'+h.slice(j+4):h;
+};
+
+
+/* ---------- WhatsApp sans numéro : ouvrir le choix de contact du téléphone ---------- */
+document.addEventListener('click',function(e){
+  var a=e.target&&e.target.closest?e.target.closest('a[href^="https://wa.me/"]'):null;if(!a)return;
+  var u;try{u=new URL(a.href)}catch(x){return}
+  if(u.pathname.replace(/\//g,'')!=='')return;          /* un numéro est présent : lien normal */
+  var text=u.searchParams.get('text')||'';
+  if(navigator.share){e.preventDefault();navigator.share({text:text}).catch(function(){})}
+  else if(/Android|iPhone|iPad/i.test(navigator.userAgent)){a.href='whatsapp://send?text='+encodeURIComponent(text)}
+},true);
+
+
+/* ---------- outils malins : caisse du soir, réassort, catalogue, objectif, produits stars ---------- */
+function cashToday(){
+  var t=today(),cs=0,dp=0,ex=0;
+  S.sales.forEach(function(s){if(s.date===t&&!s.client&&(!s.pay||s.pay==='Espèces'))cs+=s.amount});
+  S.clients.forEach(function(c){(c.history||[]).forEach(function(h){if(h.d===t&&h.t==='paiement')dp+=h.a})});
+  (S.exp||[]).forEach(function(e){if(e.date===t)ex+=e.amount});
+  return {cs:cs,dp:dp,ex:ex};
+}
+function gapHtml(g){return g===0?'<b class="pos">Caisse juste ✓</b>':(g>0?'<b class="pos">Excédent de '+fmt(g)+'</b>':'<b class="neg">Manque de '+fmt(-g)+'</b>')}
+XV.outils=function(){
+  var tool=function(t,d,id){return '<div class="card"><div class="t">'+t+'</div><p class="m">'+d+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
+  return back('home')+'<h1>Outils malins</h1><p class="sub">Pour mieux gérer la boutique chaque jour.</p>'
+   +'<div class="card"><div class="t">Objectif de vente du jour</div><p class="m">Une barre de progression s’affiche sur l’accueil. Laissez vide pour la retirer.</p><label>Objectif (FCFA)</label><input id="goal" type="number" inputmode="numeric" min="0" value="'+(S.goal||'')+'" placeholder="Ex. 50000"><button class="full" onclick="saveGoal()">Enregistrer l’objectif</button></div>'
+   +tool('Caisse du soir','Comptez l’argent en caisse et voyez tout de suite s’il manque ou s’il y a trop.','caisse')
+   +tool('Commander au fournisseur','L’app calcule ce qu’il faut recommander d’après vos ventes, puis prépare le message WhatsApp.','reassort')
+   +tool('Catalogue de prix','Envoyez votre liste de prix du jour à vos clients sur WhatsApp.','catalogue');
+};
+window.saveGoal=function(){var v=parseFloat($('goal').value);S.goal=(isNaN(v)||v<=0)?0:v;save();note(S.goal?'Objectif enregistré.':'Objectif retiré.')};
+
+/* caisse */
+XV.caisse=function(){
+  var t=today(),c=cashToday(),rec=(S.cash&&S.cash[t])||{},open=rec.open||0,exp=open+c.cs+c.dp-c.ex;
+  var h=back('outils')+'<h1>Caisse du soir</h1><p class="sub">Comptez l’argent en caisse avant de fermer.</p><div class="card">';
+  h+='<label style="margin-top:0">Fond de caisse du matin (FCFA)</label><input id="ca-open" type="number" inputmode="numeric" min="0" value="'+(open||'')+'" placeholder="0" oninput="caCalc()">';
+  h+='<div class="item"><div class="t">Ventes encaissées en espèces</div><div class="amt">'+fmt(c.cs)+'</div></div><div class="item"><div class="t">Dettes encaissées</div><div class="amt">'+fmt(c.dp)+'</div></div><div class="item"><div class="t">Dépenses du jour</div><div class="amt neg">− '+fmt(c.ex)+'</div></div>';
+  h+='<div class="item"><div class="t">Argent attendu en caisse</div><div class="amt" id="ca-exp">'+fmt(exp)+'</div></div>';
+  h+='<label>Argent compté (FCFA)</label><input id="ca-count" type="number" inputmode="numeric" min="0" value="'+(rec.counted!=null?rec.counted:'')+'" placeholder="Comptez les billets et pièces" oninput="caCalc()"><p id="ca-gap" style="margin:12px 0 0">'+(rec.counted!=null?gapHtml(rec.gap):'')+'</p>';
+  h+='<button class="full" onclick="caSave()">Enregistrer la clôture</button></div>';
+  var ks=Object.keys(S.cash||{}).sort().reverse().slice(0,7);
+  if(ks.length)h+='<h2>Dernières clôtures</h2><div class="card">'+ks.map(function(k){var r=S.cash[k];return '<div class="item"><div><div class="t">'+dfr(k)+'</div><div class="m">Attendu '+fmt(r.expected)+' · Compté '+fmt(r.counted)+'</div></div><div style="text-align:right">'+gapHtml(r.gap)+'</div></div>'}).join('')+'</div>';
+  return h+'<p class="m">Les ventes à crédit ne comptent pas : seul l’argent réellement reçu en espèces est attendu. Les paiements Orange Money et MTN MoMo sont aussi exclus.</p>';
+};
+window.caCalc=function(){
+  var c=cashToday(),o=parseFloat($('ca-open').value)||0,exp=o+c.cs+c.dp-c.ex,v=$('ca-count').value;
+  $('ca-exp').textContent=fmt(exp);
+  $('ca-gap').innerHTML=v===''?'':gapHtml((parseFloat(v)||0)-exp);
+};
+window.caSave=function(){
+  var v=$('ca-count').value;if(v===''){note('Indiquez l’argent compté.');return}
+  var c=cashToday(),o=parseFloat($('ca-open').value)||0,exp=o+c.cs+c.dp-c.ex,n=parseFloat(v)||0;
+  S.cash=S.cash||{};S.cash[today()]={open:o,counted:n,expected:exp,gap:n-exp};save();render();note('Clôture enregistrée.');
+};
+
+/* réassort */
+function suggest(){
+  var from=addDays(today(),-14),q={},out=[];
+  S.sales.forEach(function(s){if(s.pid&&s.date>=from)q[s.pid]=(q[s.pid]||0)+(s.qty||1)});
+  S.products.forEach(function(p){
+    var avg=(q[p.id]||0)/14,days=avg>0?p.qty/avg:999;
+    if(p.qty<=p.min||days<5){var target=Math.max(avg>0?Math.ceil(avg*10):0,p.min*2,5);out.push({p:p,n:Math.max(1,target-p.qty),days:days})}
+  });
+  return out.sort(function(a,b){return a.days-b.days});
+}
+var SUG=[];
+function orderText(qs){
+  var lines=SUG.map(function(x,i){return qs[i]>0?'- '+x.p.name+' : '+qs[i]:''}).filter(Boolean);
+  return 'Bonjour, commande de '+(S.shop||'la boutique')+' :\n'+lines.join('\n')+'\nMerci de me confirmer la disponibilité et le prix.';
+}
+XV.reassort=function(){
+  SUG=suggest();
+  var h=back('outils')+'<h1>Commander au fournisseur</h1><p class="sub">Calculé d’après vos ventes des 14 derniers jours.</p>';
+  if(!SUG.length)return h+'<div class="card"><div class="empty">Rien à recommander pour le moment. Tous vos produits ont assez de stock. 👍</div></div>';
+  h+='<div class="card"><label style="margin-top:0">WhatsApp du fournisseur (facultatif)</label><input id="sup" type="tel" inputmode="tel" value="'+esc(S.sup||'')+'" placeholder="Ex. 6 77 00 00 00" oninput="roUpdate()"></div><div class="card">';
+  h+=SUG.map(function(x,i){return '<div class="item" style="align-items:center"><div><div class="t">'+esc(x.p.name)+'</div><div class="m">Reste '+x.p.qty+(x.days<999?' · environ '+Math.max(0,Math.floor(x.days))+' jour(s)':'')+'</div></div><input id="ro-'+i+'" type="number" inputmode="numeric" min="0" value="'+x.n+'" style="width:92px;text-align:center" oninput="roUpdate()"></div>'}).join('');
+  h+='</div><a id="ro-send" class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa(S.sup,orderText(SUG.map(function(x){return x.n})))+'">Envoyer la commande sur WhatsApp</a><p class="m">Modifiez les quantités si besoin avant d’envoyer.</p>';
+  return h;
+};
+window.roUpdate=function(){
+  var qs=SUG.map(function(x,i){var e=$('ro-'+i);return e?(parseInt(e.value,10)||0):0}),s=$('sup');
+  if(s){S.sup=s.value.trim();save()}
+  var a=$('ro-send');if(a)a.href=wa(S.sup,orderText(qs));
+};
+
+/* catalogue */
+function catText(sel){
+  var l=S.products.filter(function(p,i){return p.price>0&&sel[i]}).map(function(p){return '• '+p.name+' : '+fmt(p.price)});
+  return (S.shop||'Notre boutique')+' — prix du '+dfr(today())+' :\n'+l.join('\n')+'\nPassez ou répondez à ce message pour commander.';
+}
+XV.catalogue=function(){
+  var h=back('outils')+'<h1>Catalogue de prix</h1><p class="sub">Cochez les produits à envoyer.</p>';
+  var ps=S.products.map(function(p,i){return {p:p,i:i}}).filter(function(x){return x.p.price>0});
+  if(!ps.length)return h+'<div class="card"><div class="empty">Ajoutez des produits avec un prix de vente dans l’onglet Stock.</div></div>';
+  h+='<div class="card">'+ps.map(function(x){return '<label style="display:flex;align-items:center;gap:12px;margin:0;padding:12px 0;border-bottom:1px solid var(--line);color:var(--ink);font-size:17px"><input type="checkbox" id="ct-'+x.i+'" checked onchange="ctUpdate()" style="width:22px;height:22px;flex:none"><span style="flex:1">'+esc(x.p.name)+'</span><b>'+fmt(x.p.price)+'</b></label>'}).join('')+'</div>';
+  h+='<a id="ct-send" class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa('',catText(S.products.map(function(){return true})))+'">Envoyer sur WhatsApp</a><button class="ghost full" onclick="ctCopy()">Copier le texte</button>';
+  return h;
+};
+function ctSel(){return S.products.map(function(p,i){var e=$('ct-'+i);return e?e.checked:false})}
+window.ctUpdate=function(){var a=$('ct-send');if(a)a.href=wa('',catText(ctSel()))};
+window.ctCopy=function(){
+  var t=catText(ctSel());
+  try{navigator.clipboard.writeText(t).then(function(){note('Texte copié.')}).catch(function(){note('Copie impossible. Utilisez le bouton WhatsApp.')})}catch(e){note('Copie impossible. Utilisez le bouton WhatsApp.')}
+};
+
+/* objectif sur l'accueil + bouton Outils */
+function goalCard(){
+  var g=S.goal||0;if(!g)return '';
+  var d=dayTotal(today()),pc=Math.min(100,Math.round(d/g*100));
+  return '<div class="card"><div class="t">Objectif du jour</div><p class="m" style="margin:2px 0 10px">'+fmt(d)+' sur '+fmt(g)+'</p><div class="goalbar"><i style="width:'+pc+'%"></i></div><p class="m" style="margin:8px 0 0">'+(pc>=100?'Objectif atteint 🎉':pc+' % de l’objectif')+'</p></div>';
+}
+var _home2=vHome;
+vHome=function(){
+  var h=_home2();if(h.indexOf('Bienvenue')>-1&&h.indexOf('class="hero"')<0)return h;
+  if(h.indexOf('<h2>Plus gros soldes')>-1)h=h.replace('<h2>Plus gros soldes',goalCard()+'<h2>Plus gros soldes');
+  if(role!=='emp')h=h.replace('<button class="fab"','<button class="ghost full" onclick="go(\'outils\')">🧰 Outils malins</button><button class="fab"');
+  return h;
+};
+
+/* produits qui rapportent / qui dorment (Bilan) */
+function starsCard(){
+  var m=bmonth,agg={};
+  S.sales.forEach(function(s){
+    if(s.date.slice(0,7)!==m)return;
+    var k=s.pid||('L:'+s.label),a=agg[k]||(agg[k]={name:'',rev:0,cost:0,qty:0,pid:s.pid});
+    a.rev+=s.amount;a.cost+=s.cost||0;a.qty+=s.qty||1;
+    var p=S.products.filter(function(x){return x.id===s.pid})[0];a.name=p?p.name:s.label;
+  });
+  var l=Object.keys(agg).map(function(k){return agg[k]}).filter(function(a){return a.pid}).sort(function(a,b){return (b.rev-b.cost)-(a.rev-a.cost)}).slice(0,3);
+  var h='';
+  if(l.length)h+='<div class="card"><div class="t">Produits qui rapportent</div>'+l.map(function(a,i){return '<div class="item"><div><div class="t">'+(i+1)+'. '+esc(a.name)+'</div><div class="m">'+a.qty+' vendu(s) · '+fmt(a.rev)+' de ventes</div></div><div class="amt pos">+ '+fmt(a.rev-a.cost)+'</div></div>'}).join('')+'</div>';
+  var from=addDays(today(),-30),sold={};
+  S.sales.forEach(function(s){if(s.pid&&s.date>=from)sold[s.pid]=1});
+  var dorm=S.products.filter(function(p){return p.qty>0&&!sold[p.id]});
+  if(dorm.length&&S.sales.length){
+    var cap=dorm.reduce(function(a,p){return a+(p.cost||0)*p.qty},0);
+    h+='<div class="card"><div class="t">Produits qui dorment</div><p class="m" style="margin:4px 0 0">Pas vendus depuis 30 jours : '+dorm.slice(0,4).map(function(p){return esc(p.name)}).join(', ')+(dorm.length>4?'…':'')+'.'+(cap>0?' Argent immobilisé : '+fmt(cap)+'.':'')+'</p></div>';
+  }
+  return h;
+}
+var _bilan2=vBilan;
+vBilan=function(){var h=_bilan2();if(h.indexOf('Fonction Pro')>-1)return h;var i=h.indexOf('<div class="grid">');return i>-1?h.slice(0,i)+starsCard()+h.slice(i):h};
+
+
+/* ---------- outils 2 : prix en masse, inventaire, résumé de semaine, sauvegarde fichier ---------- */
+function r25(x){return Math.max(25,Math.round(x/25)*25)}
+XV.prix=function(){
+  var h=back('outils')+'<h1>Prix</h1><p class="sub">Ajustez vos prix quand les fournisseurs augmentent.</p>';
+  h+='<div class="card"><div class="t">Augmenter ou baisser tous les prix</div><label>Variation en % (ex. 5 ou −3)</label><input id="px-pc" type="number" inputmode="decimal" value="5" oninput="pxPreview()"><label style="display:flex;align-items:center;gap:10px;margin-top:12px;color:var(--ink)"><input type="checkbox" id="px-r" checked onchange="pxPreview()" style="width:22px;height:22px;flex:none">Arrondir à 25 FCFA près</label><div id="px-list" style="margin-top:8px"></div><button class="full" onclick="pxApply()">Appliquer à tous les produits</button></div>';
+  h+='<div class="card"><div class="t">Quel prix de vente ?</div><label>Prix d’achat (FCFA)</label><input id="pc-cost" type="number" inputmode="numeric" min="0" oninput="pcCalc()"><label>Bénéfice souhaité (% sur le prix d’achat)</label><input id="pc-m" type="number" inputmode="numeric" min="0" value="20" oninput="pcCalc()"><p id="pc-out" class="m" style="margin:12px 0 0"></p></div>';
+  return h;
+};
+function pxNew(p,pc,rd){var x=p.price*(1+pc/100);return rd?r25(x):Math.max(1,Math.round(x))}
+window.pxPreview=function(){
+  var el=$('px-list');if(!el)return;
+  var pc=parseFloat($('px-pc').value),rd=$('px-r').checked,ps=S.products.filter(function(p){return p.price>0});
+  if(isNaN(pc)||!ps.length){el.innerHTML='<p class="m">'+(ps.length?'Indiquez un pourcentage.':'Aucun produit avec un prix.')+'</p>';return}
+  el.innerHTML=ps.slice(0,8).map(function(p){return '<div class="item"><div class="t">'+esc(p.name)+'</div><div class="m" style="text-align:right">'+fmt(p.price)+' → <b>'+fmt(pxNew(p,pc,rd))+'</b></div></div>'}).join('')+(ps.length>8?'<p class="m">… et '+(ps.length-8)+' autre(s)</p>':'');
+};
+window.pxApply=function(){
+  var pc=parseFloat($('px-pc').value),rd=$('px-r').checked;
+  if(isNaN(pc)||pc===0){note('Indiquez un pourcentage.');return}
+  ask('pxa','Modifier tous les prix de '+(pc>0?'+':'')+pc+' % ?',function(){
+    var n=0;S.products.forEach(function(p){if(p.price>0){p.price=pxNew(p,pc,rd);n++}});save();pxPreview();note(n+' prix modifié(s).');
+  });
+};
+window.pcCalc=function(){
+  var c=parseFloat($('pc-cost').value),m=parseFloat($('pc-m').value)||0;
+  $('pc-out').innerHTML=(isNaN(c)||c<=0)?'':'Prix de vente conseillé : <b style="color:var(--ink);font-size:20px">'+fmt(r25(c*(1+m/100)))+'</b><br>Bénéfice par article : '+fmt(r25(c*(1+m/100))-c);
+};
+
+/* inventaire */
+XV.inventaire=function(){
+  var h=back('outils')+'<h1>Inventaire rapide</h1><p class="sub">Comptez ce qu’il y a vraiment sur les étagères. L’app montre ce qui manque.</p>';
+  if(!S.products.length)return h+'<div class="card"><div class="empty">Ajoutez d’abord des produits dans Stock.</div></div>';
+  h+='<div class="card">'+S.products.map(function(p,i){return '<div class="item" style="align-items:center"><div><div class="t">'+esc(p.name)+'</div><div class="m">Stock noté : '+p.qty+'</div></div><input id="iv-'+i+'" type="number" inputmode="numeric" min="0" value="'+p.qty+'" style="width:92px;text-align:center" oninput="ivCalc()"></div>'}).join('')+'</div>';
+  h+='<div id="iv-res"></div><button class="full" onclick="ivApply()">Valider l’inventaire</button>';
+  var last=(S.inv||[])[0];
+  if(last)h+='<h2>Dernier inventaire</h2><div class="card"><div class="t">'+dfr(last.date)+'</div><p class="m" style="margin:4px 0 0">'+(last.items.length?last.items.map(function(x){return esc(x.name)+' : '+(x.diff>0?'+':'')+x.diff}).join(', ')+'. Perte estimée : '+fmt(last.loss):'Aucun écart. Bravo !')+'</p></div>';
+  return h;
+};
+function ivDiffs(){
+  var out=[];
+  S.products.forEach(function(p,i){var e=$('iv-'+i);if(!e)return;var n=parseInt(e.value,10);if(isNaN(n)||n<0)return;if(n!==p.qty)out.push({p:p,name:p.name,exp:p.qty,cnt:n,diff:n-p.qty})});
+  return out;
+}
+window.ivCalc=function(){
+  var d=ivDiffs(),el=$('iv-res');if(!el)return;
+  var loss=d.reduce(function(a,x){return a+(x.diff<0?-x.diff*(x.p.cost||0):0)},0);
+  el.innerHTML=d.length?'<div class="card" style="border-color:var(--gold)"><div class="t">'+d.length+' écart(s)</div><p class="m" style="margin:4px 0 0">'+d.map(function(x){return esc(x.name)+' : <b class="'+(x.diff<0?'neg':'pos')+'">'+(x.diff>0?'+':'')+x.diff+'</b>'}).join(' · ')+(loss>0?'<br>Perte estimée : '+fmt(loss):'')+'</p></div>':'';
+};
+window.ivApply=function(){
+  var d=ivDiffs();
+  ask('iva',d.length?'Corriger le stock avec ces quantités ?':'Aucun écart.',function(){
+    var loss=d.reduce(function(a,x){return a+(x.diff<0?-x.diff*(x.p.cost||0):0)},0);
+    d.forEach(function(x){x.p.qty=x.cnt});
+    S.inv=S.inv||[];S.inv.unshift({date:today(),loss:loss,items:d.map(function(x){return {name:x.name,diff:x.diff}})});S.inv=S.inv.slice(0,20);
+    save();render();note(d.length?'Stock corrigé.':'Inventaire enregistré : aucun écart.');
+  });
+};
+
+/* résumé de la semaine */
+function weekText(){
+  var t=today(),from=addDays(t,-6),tot=0,n=0,cr=0,q={},ex=0;
+  S.sales.forEach(function(s){if(s.date>=from){tot+=s.amount;n++;if(s.client)cr+=s.amount;if(s.pid)q[s.pid]=(q[s.pid]||0)+(s.qty||1)}});
+  (S.exp||[]).forEach(function(e){if(e.date>=from)ex+=e.amount});
+  var best=Object.keys(q).sort(function(a,b){return q[b]-q[a]})[0],bp=S.products.filter(function(p){return p.id===best})[0];
+  var late_=S.clients.filter(late).length;
+  return (S.shop||'Boutique')+' : résumé de la semaine ('+dfr(from)+' au '+dfr(t)+')\nVentes : '+n+' pour '+fmt(tot)+'\nDont à crédit : '+fmt(cr)+'\nDépenses : '+fmt(ex)+'\n'+(bp?'Produit n°1 : '+bp.name+' ('+q[best]+' vendus)\n':'')+'Dettes clients : '+fmt(totalDebt())+(late_?' ('+late_+' en retard)':'');
+}
+XV.semaine=function(){
+  if(!isPro())return back('outils')+proWall('Résumé de la semaine','Recevez le bilan de votre semaine sur WhatsApp en un clic.');
+  var tx=weekText();
+  return back('outils')+'<h1>Résumé de la semaine</h1><p class="sub">Les 7 derniers jours, prêt à envoyer.</p><div class="card"><p class="m" style="white-space:pre-line;margin:0;color:var(--ink);font-size:16px">'+esc(tx)+'</p></div><a class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa(S.boss,tx)+'">Envoyer sur WhatsApp</a>';
+};
+
+/* sauvegarde fichier */
+var pendImp=null;
+XV.sauve=function(){
+  return back('outils')+'<h1>Sauvegarde en fichier</h1><p class="sub">Une copie de vos données, à garder dans votre téléphone ou à envoyer sur WhatsApp à vous-même.</p>'
+   +'<div class="card"><div class="t">Enregistrer une copie</div><p class="m">Ventes, stock, clients et dépenses : '+S.sales.length+' vente(s), '+S.products.length+' produit(s), '+S.clients.length+' client(s).</p><button class="full" style="margin-top:0" onclick="exportFile()">Télécharger la sauvegarde</button></div>'
+   +'<div class="card"><div class="t">Restaurer une copie</div><p class="m">Choisissez un fichier de sauvegarde. Rien n’est remplacé avant votre confirmation.</p><input id="imp" type="file" accept=".json,application/json" onchange="importFile(this)" style="height:auto;padding:10px"><div id="imp-box"></div></div>';
+};
+window.exportFile=function(){
+  try{
+    var o=exportData();delete o.pin;
+    var b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');
+    a.href=URL.createObjectURL(b);a.download='carnet-'+today()+'.json';document.body.appendChild(a);a.click();
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);note('Sauvegarde téléchargée.');
+  }catch(e){note('Téléchargement impossible ici.')}
+};
+window.importFile=function(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var p=JSON.parse(r.result);if(!(p&&Array.isArray(p.sales)&&Array.isArray(p.products)&&Array.isArray(p.clients)))throw 0;
+      pendImp=p;$('imp-box').innerHTML='<p class="m" style="margin:10px 0 0">Fichier lu : '+p.sales.length+' vente(s), '+p.products.length+' produit(s), '+p.clients.length+' client(s).</p><button class="full navy" onclick="importApply()">Remplacer mes données</button>';
+    }catch(e){pendImp=null;$('imp-box').innerHTML='<p class="neg" style="margin:10px 0 0">Ce fichier n’est pas une sauvegarde valide.</p>'}
+  };
+  r.onerror=function(){note('Lecture impossible.')};r.readAsText(f);
+};
+window.importApply=function(){
+  if(!pendImp)return;
+  ask('impa','Cela remplace les données de ce téléphone.',function(){
+    var keep={pin:S.pin,epin:S.epin,sid:S.sid,first:S.first,proUntil:S.proUntil,ntfy:S.ntfy};
+    S=pendImp;pendImp=null;S.pin=keep.pin||'';S.epin=keep.epin||'';S.sid=keep.sid;S.first=keep.first;S.proUntil=keep.proUntil||S.proUntil||'';S.ntfy=keep.ntfy||'';S.exp=S.exp||[];S.onb=1;
+    _save();go('home');note('Données restaurées.');
+  });
+};
+
+
+/* ---------- ma boutique (logo) + reçu en image ---------- */
+function clipTxt(g,t,max){t=String(t||'');if(g.measureText(t).width<=max)return t;while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);return t+'…'}
+function drawReceipt(o,cb){
+  var W=600,pad=36,rowH=44,n=o.lines.length,y0=234+n*rowH,yT=y0+34,yM=yT+42,yB=o.balance>0?yM+42:yM,yP=o.points!=null?yB+42:yB,yTh=yP+64,H=yTh+56;
+  var cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
+  function finish(img){try{
+    g.fillStyle='#ffffff';g.fillRect(0,0,W,H);
+    g.fillStyle='#0b1b3a';g.fillRect(0,0,W,132);
+    var tx=pad;
+    if(img){g.save();g.beginPath();g.arc(pad+40,66,40,0,Math.PI*2);g.clip();g.fillStyle='#ffffff';g.fillRect(pad,26,80,80);var r=Math.min(80/img.width,80/img.height),w=img.width*r,h=img.height*r;g.drawImage(img,pad+40-w/2,66-h/2,w,h);g.restore();tx=pad+104}
+    g.textAlign='left';g.fillStyle='#f6efdc';g.font='700 34px '+F;g.fillText(clipTxt(g,o.shop||'Boutique',W-tx-pad),tx,66);
+    var sub=[o.tel,o.addr].filter(Boolean).join(' · ');
+    if(sub){g.fillStyle='#e5bd4f';g.font='400 20px '+F;g.fillText(clipTxt(g,sub,W-tx-pad),tx,100)}
+    g.fillStyle='#5b6784';g.font='700 20px '+F;g.fillText('REÇU  ·  '+o.date+' à '+o.time,pad,176);
+    g.strokeStyle='#cfc6ad';g.lineWidth=2;g.setLineDash([8,8]);g.beginPath();g.moveTo(pad,198);g.lineTo(W-pad,198);g.stroke();g.setLineDash([]);
+    var y=234;
+    o.lines.forEach(function(x){
+      g.fillStyle='#0b1b3a';g.font='700 24px '+F;g.textAlign='right';g.fillText(x.a,W-pad,y);var aw=g.measureText(x.a).width;
+      g.textAlign='left';g.font='400 24px '+F;g.fillText(clipTxt(g,x.l,W-2*pad-aw-24),pad,y);y+=rowH;
+    });
+    g.strokeStyle='#cfc6ad';g.setLineDash([8,8]);g.beginPath();g.moveTo(pad,y0-18);g.lineTo(W-pad,y0-18);g.stroke();g.setLineDash([]);
+    g.fillStyle='#0b1b3a';g.font='700 28px '+F;g.textAlign='left';g.fillText('TOTAL',pad,yT);
+    g.textAlign='right';g.fillStyle='#8a6410';g.font='800 38px '+F;g.fillText(o.total,W-pad,yT+2);
+    g.textAlign='left';g.fillStyle='#5b6784';g.font='400 22px '+F;g.fillText(o.mode,pad,yM);
+    if(o.balance>0){g.fillStyle='#b3261e';g.font='700 24px '+F;g.fillText('Reste à payer : '+o.balance_txt,pad,yB)}
+    if(o.points!=null){g.fillStyle='#1b7a46';g.font='700 22px '+F;g.fillText('Vos points fidélité : '+o.points,pad,yP)}
+    g.textAlign='center';g.fillStyle='#0b1b3a';g.font='700 26px '+F;g.fillText(clipTxt(g,o.thanks||'Merci de votre confiance !',W-2*pad),W/2,yTh);
+    g.fillStyle='#9aa3b8';g.font='400 16px '+F;g.fillText('Mon Carnet Digital',W/2,H-18);
+    cb(cv);
+  }catch(e){note('Erreur image : '+(e&&e.message))}}
+  if(o.logo){var im=new Image();im.onload=function(){finish(im)};im.onerror=function(){finish(null)};im.src=o.logo}else finish(null);
+}
+function lastReceipt(){
+  var ss=S.sales.filter(function(s){return s.grp===lastGrp});if(!ss.length)return null;
+  var c=S.clients.filter(function(x){return x.id===ss[0].cid})[0],lc=ss[0].lc||(c&&c.id),tot=ss.reduce(function(a,s){return a+s.amount},0);
+  return {shop:S.shop,tel:S.shopTel,addr:S.addr,logo:S.logo,thanks:S.thanks,date:dfr(ss[0].date),time:ss[0].time||'',
+    lines:ss.map(function(s){return {l:s.label,a:fmt(s.amount)}}),total:fmt(tot),mode:c?'Vente à crédit':'Payé comptant'+((ss[0].pay&&ss[0].pay!=='Espèces')?' ('+ss[0].pay+')':''),
+    balance:c?c.balance:0,balance_txt:c?fmt(c.balance):'',points:(lc&&S.lpts&&S.lpts[lc]!=null)?S.lpts[lc]:null};
+}
+window.rcptImage=function(){
+  var o=lastReceipt();if(!o){note('Aucun reçu à envoyer.');return}
+  drawReceipt(o,function(cv){cv.toBlob(function(b){
+    if(!b){note('Création de l’image impossible.');return}
+    var f=null;try{f=new File([b],'recu.png',{type:'image/png'})}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:(S.shop||'')+' : reçu'}).catch(function(){})}
+    else{try{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='recu-'+today()+'.png';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);note('Image enregistrée. Envoyez-la depuis votre galerie.')}catch(e){note('Enregistrement impossible ici.')}}
+  },'image/png')});
+};
+var _rc=rcptCard;
+rcptCard=function(){var h=_rc();if(!h)return h;return h.replace('<button class="ghost" style="width:100%;margin-top:8px" onclick="lastGrp','<button class="ghost" style="width:100%;margin-top:8px" onclick="rcptImage()">🖼 Envoyer en image</button><button class="ghost" style="width:100%;margin-top:8px" onclick="lastGrp')};
+
+XV.maboutique=function(){
+  return back('outils')+'<h1>Ma boutique</h1><p class="sub">Ces informations apparaissent sur vos reçus en image.</p><div class="card">'
+   +'<label style="margin-top:0">Nom de la boutique</label><input id="mb-n" value="'+esc(S.shop||'')+'">'
+   +'<label>Téléphone</label><input id="mb-t" type="tel" inputmode="tel" value="'+esc(S.shopTel||'')+'" placeholder="Ex. 6 77 00 00 00">'
+   +'<label>Adresse ou quartier</label><input id="mb-a" value="'+esc(S.addr||'')+'" placeholder="Ex. Marché Mokolo, Yaoundé">'
+   +'<label>Message de remerciement</label><input id="mb-m" value="'+esc(S.thanks||'')+'" placeholder="Merci de votre confiance !">'
+   +'<label>Logo</label><div style="display:flex;align-items:center;gap:12px">'+(S.logo?'<img src="'+S.logo+'" alt="Logo" style="width:64px;height:64px;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#fff;flex:none">':'')+'<input id="mb-l" type="file" accept="image/*" onchange="logoPick(this)" style="height:auto;padding:10px"></div>'
+   +(S.logo?'<button class="ghost full" onclick="logoDel()">Retirer le logo</button>':'')
+   +'<button class="full" onclick="mbSave()">Enregistrer</button></div><button class="ghost full" onclick="rcptPreview()">Voir un exemple de reçu</button><div id="mb-prev" style="margin-top:12px"></div>';
+};
+window.mbSave=function(){
+  var n=$('mb-n').value.trim();if(!n){note('Indiquez le nom de la boutique.');return}
+  S.shop=n;S.shopTel=$('mb-t').value.trim();S.addr=$('mb-a').value.trim();S.thanks=$('mb-m').value.trim();save();note('Enregistré.');
+};
+window.logoDel=function(){S.logo='';save();render()};
+window.logoPick=function(inp){
+  var f=inp.files&&inp.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){var im=new Image();im.onload=function(){
+    var m=240,k=Math.min(1,m/Math.max(im.width,im.height)),cv=document.createElement('canvas');cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);
+    cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+    var d=cv.toDataURL('image/png');if(d.length>90000)d=cv.toDataURL('image/jpeg',0.85);
+    S.logo=d;save();render();note('Logo enregistré.');
+  };im.onerror=function(){note('Image illisible.')};im.src=r.result};
+  r.onerror=function(){note('Lecture impossible.')};r.readAsDataURL(f);
+};
+window.rcptPreview=function(){
+  var o={shop:$('mb-n').value.trim()||S.shop||'Ma boutique',tel:$('mb-t').value.trim(),addr:$('mb-a').value.trim(),logo:S.logo,thanks:$('mb-m').value.trim(),date:dfr(today()),time:nowt(),lines:[{l:'Riz 25kg x1',a:fmt(18000)},{l:'Huile 1L x2',a:fmt(3000)}],total:fmt(21000),mode:'Payé comptant',balance:0,points:null};
+  drawReceipt(o,function(cv){$('mb-prev').innerHTML='<img alt="Exemple de reçu" style="width:100%;border-radius:14px;border:1px solid var(--line)" src="'+cv.toDataURL('image/png')+'">'});
+};
+
+/* hub : nouvelles cartes */
+var _outils=XV.outils;
+XV.outils=function(){
+  var h=_outils(),tool=function(t,d,id){return '<div class="card"><div class="t">'+t+'</div><p class="m">'+d+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
+  return h+tool('Prix','Augmentez tous vos prix de 5 % en un clic, ou trouvez le bon prix de vente.','prix')
+   +tool('Inventaire rapide','Comptez vos produits et découvrez ce qui a disparu.','inventaire')
+   +tool('Résumé de la semaine <span class="tag">Pro</span>','Le bilan de vos 7 derniers jours sur WhatsApp.','semaine')
+   +tool('Sauvegarde en fichier','Gardez une copie de vos données et restaurez-la si besoin.','sauve');
+};
+
+
+/* ---------- fidélité clients ---------- */
+function loy(){S.loy=S.loy||{unit:1000,need:10,reward:1000};return S.loy}
+var _sales2=vSales;
+vSales=function(){
+  var h=_sales2();if(!S.clients.length)return h;
+  var opts='<option value="">Aucun</option>'+S.clients.map(function(c){return '<option value="'+c.id+'">'+esc(c.name)+(S.lpts&&S.lpts[c.id]?' ('+S.lpts[c.id]+' pts)':'')+'</option>'}).join('');
+  return h.replace('<label>Paiement</label>','<label>Client fidèle (points, facultatif)</label><select id="sf">'+opts+'</select><label>Paiement</label>');
+};
+var _addSale=addSale;
+addSale=function(){
+  var before=S.sales.length,f=$('sf')?$('sf').value:'';
+  _addSale();
+  if(S.sales.length<=before)return;
+  var ns=S.sales.slice(before),cid=f||ns[0].cid;if(!cid)return;
+  var tot=ns.reduce(function(a,s){return a+s.amount},0),pts=Math.floor(tot/loy().unit);
+  ns.forEach(function(s){s.lc=cid});
+  S.lpts=S.lpts||{};S.lpts[cid]=(S.lpts[cid]||0)+pts;save();
+  var c=S.clients.filter(function(x){return x.id===cid})[0];
+  if(pts>0&&c)note('Vente enregistrée : '+fmt(tot)+'. '+c.name+' gagne '+pts+' point'+(pts>1?'s':'')+' (total '+S.lpts[cid]+').');
+};
+XV.fidelite=function(){
+  var L=loy(),h=back('outils')+'<h1>Fidélité clients</h1><p class="sub">Récompensez vos meilleurs clients pour qu’ils reviennent.</p>';
+  h+='<div class="card"><div class="t">La règle</div><label>1 point pour chaque … FCFA d’achats</label><input id="lo-u" type="number" inputmode="numeric" min="1" value="'+L.unit+'"><label>Points pour une récompense</label><input id="lo-n" type="number" inputmode="numeric" min="1" value="'+L.need+'"><label>Réduction offerte (FCFA)</label><input id="lo-r" type="number" inputmode="numeric" min="0" value="'+L.reward+'"><button class="full" onclick="loSave()">Enregistrer la règle</button></div>';
+  var l=S.clients.filter(function(c){return (S.lpts&&S.lpts[c.id])>0}).sort(function(a,b){return S.lpts[b.id]-S.lpts[a.id]});
+  h+='<h2>Classement</h2><div class="card">'+(l.length?l.map(function(c){
+    var p=S.lpts[c.id],pc=Math.min(100,Math.round(p/L.need*100)),ready=p>=L.need;
+    var msg='Bonjour '+c.name+', vous avez '+p+' points de fidélité chez '+(S.shop||'nous')+'. À '+L.need+' points : '+fmt(L.reward)+' de réduction !';
+    return '<div class="item" style="flex-direction:column;gap:8px"><div style="display:flex;justify-content:space-between;gap:10px"><div class="t">'+esc(c.name)+'</div><div class="amt">'+p+' pts</div></div><div class="goalbar"><i style="width:'+pc+'%"></i></div><div style="display:flex;gap:8px;flex-wrap:wrap">'+(ready?'<button class="small" onclick="loRedeem(\''+c.id+'\')">Offrir '+fmt(L.reward)+'</button>':'<span class="m" style="flex:1;align-self:center">Encore '+(L.need-p)+' point(s)</span>')+(c.phone?'<a class="btn ghost small" style="padding:6px 14px" target="_blank" rel="noopener" href="'+wa(c.phone,msg)+'">Envoyer mes points</a>':'')+'</div></div>';
+  }).join(''):'<div class="empty">Aucun point pour le moment. Dans Ventes, choisissez un « Client fidèle » avant d’enregistrer.</div>')+'</div>';
+  return h;
+};
+window.loSave=function(){
+  var u=parseFloat($('lo-u').value),n=parseFloat($('lo-n').value),r=parseFloat($('lo-r').value);
+  if(!(u>0)||!(n>0)||isNaN(r)||r<0){note('Vérifiez les trois valeurs.');return}
+  S.loy={unit:u,need:n,reward:r};save();note('Règle enregistrée.');
+};
+window.loRedeem=function(id){
+  var c=S.clients.filter(function(x){return x.id===id})[0];if(!c)return;
+  ask('lr'+id,'Offrir la récompense à '+c.name+' ?',function(){
+    var L=loy();S.lpts[id]=Math.max(0,(S.lpts[id]||0)-L.need);save();render();note('Réduction de '+fmt(L.reward)+' à déduire de sa prochaine vente.');
+  });
+};
+
+/* ---------- plusieurs boutiques ---------- */
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function regGet(){try{var r=JSON.parse(lsGet('carnet_shops'));if(r&&r.length)return r}catch(e){}return [{id:'main',key:'carnet_digital_v1'}]}
+function curShop(){return lsGet('carnet_active')||'main'}
+function shopKey(id){var r=regGet().filter(function(x){return x.id===id})[0];return r?r.key:'carnet_digital_v1'}
+function shopLabel(id){
+  if(id===curShop())return S.shop||'Ma boutique';
+  try{var d=JSON.parse(lsGet(shopKey(id)));return (d&&d.shop)||'Boutique sans nom'}catch(e){return 'Boutique'}
+}
+function carryOf(){return {lang:S.lang,sid:S.sid,first:S.first,proUntil:S.proUntil}}
+function loadShop(id,cr){
+  var key=shopKey(id),p=null;try{p=JSON.parse(lsGet(key))}catch(e){}
+  var n=(p&&p.sales&&p.products&&p.clients)?p:{sales:[],products:[],clients:[]};
+  n.shop=n.shop||'';n.boss=n.boss||'';n.emp=n.emp||'';n.pin=n.pin||'';n.exp=n.exp||[];n.epin=n.epin||'';n.ntfy=n.ntfy||'';
+  n.lang=cr.lang||n.lang||'fr';n.sid=cr.sid||n.sid;n.first=cr.first||n.first;
+  n.proUntil=((n.proUntil||'')>(cr.proUntil||''))?n.proUntil:(cr.proUntil||'');
+  S=n;KEY=key;lsSet('carnet_active',id);locked=!!S.pin;role='patron';cart=[];_save();
+}
+window.switchShop=function(id){if(id===curShop())return;_save();var cr=carryOf();loadShop(id,cr);go('home');note('Boutique : '+(S.shop||'sans nom'))};
+window.addShop=function(){
+  var n=$('sh-n').value.trim();if(!n){note('Indiquez le nom de la nouvelle boutique.');return}
+  if(!isPro()){note('Plusieurs boutiques : fonction Pro.');go('pro');return}
+  var r=regGet(),id='s'+Date.now().toString(36);r.push({id:id,key:'carnet_shop_'+id});lsSet('carnet_shops',JSON.stringify(r));
+  _save();var cr=carryOf();loadShop(id,cr);S.shop=n;S.onb=1;_save();go('home');note('Boutique « '+n+' » créée.');
+};
+XV.boutiques=function(){
+  var cur=curShop(),h=back('outils')+'<h1>Mes boutiques</h1><p class="sub">Chaque boutique a ses propres ventes, stock et clients.</p><div class="card">';
+  h+=regGet().map(function(r){return '<div class="item" style="align-items:center"><div><div class="t">'+esc(shopLabel(r.id))+'</div>'+(r.id===cur?'<div class="m"><span class="tag">Boutique active</span></div>':'')+'</div>'+(r.id===cur?'':'<button class="small" onclick="switchShop(\''+r.id+'\')">Ouvrir</button>')+'</div>'}).join('')+'</div>';
+  h+='<div class="card"><div class="t">Ajouter une boutique <span class="tag">Pro</span></div><label>Nom de la nouvelle boutique</label><input id="sh-n" placeholder="Ex. Boutique Bastos"><button class="full" onclick="addShop()">Créer la boutique</button></div>';
+  return h+'<p class="m">La sauvegarde cloud et le code PIN sont propres à chaque boutique. L’abonnement Pro et la période d’essai sont partagés.</p>';
+};
+var _lb=langBtn;
+langBtn=function(){var h=_lb();if(regGet().length>1)h=h.replace('<div class="topbar">','<div class="topbar"><button class="ghost small" style="margin-right:auto" onclick="go(\'boutiques\')">🏬 '+esc(S.shop||'Boutique')+'</button>');return h};
+try{var _ac=curShop();if(_ac!=='main'&&regGet().some(function(x){return x.id===_ac}))loadShop(_ac,carryOf())}catch(e){}
+
+/* hub : cartes supplémentaires */
+var _outils2=XV.outils;
+XV.outils=function(){
+  var h=_outils2(),tool=function(t,d,id){return '<div class="card"><div class="t">'+t+'</div><p class="m">'+d+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
+  return h+tool('Ma boutique et logo','Nom, téléphone, adresse et logo sur vos reçus en image.','maboutique')
+   +tool('Fidélité clients','Des points pour vos meilleurs clients, avec une récompense.','fidelite')
+   +tool('Mes boutiques <span class="tag">Pro</span>','Gérez plusieurs boutiques dans la même application.','boutiques');
+};
+
+XV.tuto=function(){
+  return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
+};
+
+/* ---------- vérification quotidienne de l’abonnement ---------- */
+try{if(cfg()&&cs().uid&&localStorage.getItem('carnet_subchk')!==today()){localStorage.setItem('carnet_subchk',today());setTimeout(function(){cloudSub(true)},1500)}}catch(e){}
+render();
+})();

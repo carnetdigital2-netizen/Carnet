@@ -127,6 +127,7 @@ vHome=function(){
   if(!S.onb&&(OB.on||needOnb())){OB.on=true;return vOnb()}
   var h=_home(),top='',tail='';
   if(!S.sales.length&&role!=='emp')top+='<div class="card" style="border-color:var(--gold)"><div class="t">Commencez ici</div><p class="m">Notez votre première vente en 10 secondes.</p><button class="full" style="margin-top:0" onclick="go(\'sales\')">Ajouter ma première vente</button>'+'<button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button>'+((!S.products.length&&!S.clients.length)?'<button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>':'')+'</div>';
+  top+=bkCard();
   var tip=weekTip();if(tip&&role!=='emp')top+='<div class="card"><div class="t">Conseil de la semaine</div><p class="m" style="margin:4px 0 0">'+tip+'</p></div>';
   var nd=S.clients.filter(function(c){return c.balance>0}).length;
   if(nd&&role!=='emp')tail+='<button class="ghost full" onclick="go(\'relance\')">📲 Relancer mes clients ('+nd+')</button>';
@@ -205,6 +206,31 @@ function api(path,opt){
   return tok().then(function(t){opt=opt||{};opt.headers=Object.assign({apikey:CLOUD.key,Authorization:'Bearer '+t,'Content-Type':'application/json'},opt.headers||{});return fetch(CLOUD.url+path,opt)});
 }
 function exportData(){var o=Object.assign({},S,{pin:'',epin:'',ntfy:''});o.products=S.products.map(function(p){var q=Object.assign({},p);delete q.pic;return q});return o}
+/* ---------- sauvegarde : rappel hebdomadaire, partage, licence qui suit ---------- */
+function dMin(a,b){return a&&b?(a<b?a:b):(a||b||'')}
+function dMax(a,b){return a&&b?(a>b?a:b):(a||b||'')}
+window.lic=function(p,keep){return {sid:(p&&p.sid)||keep.sid,first:dMin(p&&p.first,keep.first),proUntil:dMax(p&&p.proUntil,keep.proUntil)}};
+function bkDays(){return S.bk?-daysLeft(S.bk):999}
+function bkMark(){S.bk=today();S.bkSnooze='';save()}
+window.bkShare=function(){
+  var txt=JSON.stringify(exportData()),name='carnet-sauvegarde-'+today()+'.json',f=null;
+  try{f=new File([txt],name,{type:'application/json'})}catch(e){}
+  var done=function(){bkMark();render();note('Sauvegarde enregistrée. Gardez ce message précieusement.')};
+  if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],title:'Sauvegarde '+(S.shop||'Mon Carnet')}).then(done).catch(function(){});return}
+  if(navigator.share){navigator.share({text:txt}).then(done).catch(function(){});return}
+  bkCopy();
+};
+window.bkCopy=function(){
+  var txt=JSON.stringify(exportData());
+  try{navigator.clipboard.writeText(txt).then(function(){bkMark();render();note('Texte copié. Collez-le dans WhatsApp ou vos notes.')}).catch(function(){note('Copie impossible. Appuyez sur le texte, puis Copier.')})}catch(e){note('Copie impossible. Appuyez sur le texte, puis Copier.')}
+};
+window.bkLater=function(){S.bkSnooze=addDays(today(),3);save();render()};
+function bkCard(){
+  if(role==='emp'||(S.sales.length+S.clients.length)<3)return '';
+  var d=bkDays();if(d<=7)return '';
+  if(S.bkSnooze&&S.bkSnooze>today())return '';
+  return '<div class="card" style="border-color:var(--gold)"><div class="t">💾 Sauvegardez votre carnet</div><p class="m" style="margin:4px 0 10px">'+(S.bk?'Dernière sauvegarde il y a '+d+' jours.':'Vous n’avez encore jamais sauvegardé.')+' Si le téléphone est perdu ou en panne, vos ventes et vos dettes sont perdues. Envoyez la copie sur WhatsApp, à vous-même ou à un proche.</p><button class="full" style="margin-top:0" onclick="bkShare()">Envoyer ma sauvegarde</button><button class="ghost full" onclick="bkLater()">Plus tard</button></div>';
+}
 window.cloudSend=function(){
   var e=$('cl-email').value.trim().toLowerCase();if(!/^\S+@\S+\.\S+$/.test(e)){note('Adresse e-mail non valide.');return}
   fetch(CLOUD.url+'/auth/v1/otp',{method:'POST',headers:{apikey:CLOUD.key,'Content-Type':'application/json'},body:JSON.stringify({email:e,create_user:true})})
@@ -545,7 +571,7 @@ window.exportFile=function(){
     var o=exportData();delete o.pin;
     var b=new Blob([JSON.stringify(o)],{type:'application/json'}),a=document.createElement('a');
     a.href=URL.createObjectURL(b);a.download='carnet-'+today()+'.json';document.body.appendChild(a);a.click();
-    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);note('Sauvegarde téléchargée.');
+    setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);bkMark();note('Sauvegarde téléchargée.');
   }catch(e){note('Téléchargement impossible ici.')}
 };
 window.importFile=function(inp){
@@ -563,7 +589,7 @@ window.importApply=function(){
   if(!pendImp)return;
   ask('impa','Cela remplace les données de ce téléphone.',function(){
     var keep={pin:S.pin,epin:S.epin,sid:S.sid,first:S.first,proUntil:S.proUntil,ntfy:S.ntfy};
-    S=pendImp;pendImp=null;S.pin=keep.pin||'';S.epin=keep.epin||'';S.sid=keep.sid;S.first=keep.first;S.proUntil=keep.proUntil||S.proUntil||'';S.ntfy=keep.ntfy||'';S.exp=S.exp||[];S.onb=1;
+    var L=lic(pendImp,keep);S=pendImp;pendImp=null;S.pin=keep.pin||'';S.epin=keep.epin||'';S.sid=L.sid;S.first=L.first;S.proUntil=L.proUntil;S.ntfy=keep.ntfy||'';S.exp=S.exp||[];S.onb=1;
     _save();go('home');note('Données restaurées.');
   });
 };

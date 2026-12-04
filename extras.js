@@ -96,12 +96,13 @@ function relMsg(c){
   return 'Bonjour '+nm+', dernier rappel : '+a+' restent à payer chez '+sh+'. Merci de régler dès aujourd’hui ou de nous contacter pour un arrangement. Sans réponse, nous ne pourrons plus accorder de crédit.';
 }
 XV.relance=function(){
+  if(!isPro())return back('debts')+proWall('Relances WhatsApp','Envoyez un rappel poli à chaque client qui vous doit de l’argent. Le ton monte d’un cran à chaque relance.');
   var l=S.clients.filter(function(c){return c.balance>0}).sort(function(a,b){return (late(b)?1:0)-(late(a)?1:0)||b.balance-a.balance});
   var h=back('debts')+'<h1>Relances</h1><p class="sub">Un clic par client. Le ton monte d’un cran à chaque relance.</p>';
   h+='<div class="card">';
   h+=l.length?l.map(function(c){
     var r=rel(c),n=(S.rel&&S.rel[c.id])||0,tone=n===0?'amical':(n===1?'ferme':'dernier rappel');
-    var btn=c.phone?'<a class="btn small" style="padding:6px 10px;font-size:14px" target="_blank" rel="noopener" onclick="bumpRel(\''+c.id+'\')" href="'+wa(c.phone,relMsg(c))+'">Relancer</a>':'<span class="m">Pas de numéro</span>';
+    var btn=c.phone?'<a class="btn small" style="padding:6px 10px;font-size:14px" target="_blank" rel="noopener" onclick="bumpRel(\''+c.id+'\')" href="'+wa(c.phone,relMsg(c))+'">Relancer</a>':'<a class="btn small" style="padding:6px 10px;font-size:14px" target="_blank" rel="noopener" onclick="bumpRel(\''+c.id+'\')" href="'+wa('',relMsg(c))+'">Relancer</a><div class="m">Pas de numéro : choisissez le contact dans WhatsApp</div>';
     return '<div class="item"><div><div class="t">'+esc(c.name)+'</div><div class="m"><span class="tag"'+(r.k==='neg'?' style="background:#f6d5d2;color:var(--red)"':'')+'>'+r.t+'</span> · ton : '+tone+(late(c)?' · en retard':'')+'</div></div><div style="text-align:right"><div class="amt neg">'+fmt(c.balance)+'</div>'+btn+'</div></div>';
   }).join(''):'<div class="empty">Aucun client ne vous doit d’argent. 👏</div>';
   return h+'</div><p class="m">Fiabilité : « Fiable » = au moins 2 paiements sans retard. « À risque » = date promise dépassée.</p>';

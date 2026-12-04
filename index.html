@@ -257,7 +257,8 @@ function summaryLink(){var t=today(),n=0,tot=0,cr=0,pay=0,bm={};
   var b=S.boss.replace(/\D/g,'');if(b.length===9)b='237'+b;return 'https://wa.me/'+b+'?text='+encodeURIComponent(tr(m))}
 var payMode='Espèces';
 function payOpts(){return ['Espèces','Orange Money','MTN MoMo'].map(function(m){return '<option'+(m===payMode?' selected':'')+'>'+m+'</option>'}).join('')}
-var PRO={price:1500,om:'656442067',mtn:'',wa:'237656442067'};
+var PRO={price:1500,om:'656442067',mtn:'',wa:'237656442067',plans:[{m:1,p:1500},{m:3,p:4000},{m:6,p:7500},{m:12,p:14000}]};
+var planSel=1;
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function addDays(s,n){var d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)}
 function daysLeft(u){return Math.round((new Date(u+'T12:00:00')-new Date(today()+'T12:00:00'))/86400000)}
@@ -274,12 +275,17 @@ function proBanner(){var left=daysLeft(proEnd());
   return '<div class="card" style="border-color:var(--gold)"><b>Essai Pro gratuit : '+left+' jour(s) restant(s)</b><p class="m">Bilan du mois, résumé du jour, reçus client et mode employé.</p><button class="full" style="margin-top:0" onclick="go(\'pro\')">Voir le Pro</button></div>'}
 function proStatusCard(){var left=daysLeft(proEnd());return '<div class="card"><div class="t">Abonnement</div><p class="m">'+(paid()?'Pro actif jusqu’au '+dfr(S.proUntil):(left>=0?'Essai gratuit : '+left+' jour(s) restant(s)':'Pro terminé'))+'<br>Identifiant de la boutique : <b>'+S.sid+'</b></p><button class="full" style="margin-top:0" onclick="go(\'pro\')">Passer au Pro</button></div>'}
 function vPro(){var left=daysLeft(proEnd()),st=paid()?'Pro actif jusqu’au '+dfr(S.proUntil):(left>=0?'Essai gratuit : '+left+' jour(s) restant(s)':'Pro terminé');
-  var wa=PRO.wa?'https://wa.me/'+PRO.wa+'?text='+encodeURIComponent('Bonjour, je veux passer au Pro.\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid+'\nJ’ai envoyé '+fmt(PRO.price)+' par mobile money.'):'';
+  var pl=PRO.plans.filter(function(x){return x.m===planSel})[0]||PRO.plans[0],base=PRO.price*pl.m,save_=base-pl.p;
+  var wa=PRO.wa?'https://wa.me/'+PRO.wa+'?text='+encodeURIComponent('Bonjour, je veux passer au Pro ('+pl.m+' mois).\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid+'\nJ’ai envoyé '+fmt(pl.p)+' par mobile money.'):'';
   var h='<h1>Passer au Pro</h1><p class="sub">'+st+'</p>';
   h+='<div class="card"><div class="t">Ce que le Pro ajoute</div><div class="item"><div>📊 Bilan du mois : votre vrai bénéfice</div></div><div class="item"><div>👥 Mode employé : il ne voit ni prix d’achat ni bénéfice</div></div><div class="item"><div>📲 Rappels WhatsApp aux clients qui vous doivent</div></div><div class="item"><div>📲 Résumé du jour par WhatsApp</div></div><div class="item"><div>🧾 Reçu client par WhatsApp</div></div><p class="m">Vos ventes, votre stock et vos dettes restent toujours accessibles, même sans Pro.</p></div>';
-  h+='<div class="card"><div class="t">S’abonner : '+fmt(PRO.price)+' par mois</div><p class="m">1. Envoyez '+fmt(PRO.price)+' par mobile money :<br>'+(PRO.om?'Orange Money : <b>'+esc(PRO.om)+'</b><br>':'')+(PRO.mtn?'MTN MoMo : <b>'+esc(PRO.mtn)+'</b><br>':'')+(PRO.om||PRO.mtn?'':'<b>Numéro à renseigner par le propriétaire de l’application.</b><br>')+'2. Prévenez-nous sur WhatsApp avec votre identifiant : <b>'+S.sid+'</b>.<br>3. Vous recevez un code. Tapez-le ci-dessous.</p>'+(wa?'<a class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa+'">Prévenir sur WhatsApp</a>':'')+'</div>';
+  h+='<div class="card"><div class="t">1. Choisissez la durée</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'+PRO.plans.map(function(x){var on=x.m===planSel,sv=PRO.price*x.m-x.p;return '<button class="'+(on?'':'ghost')+'" style="margin:0;padding:10px 6px" onclick="pickPlan('+x.m+')"><b>'+x.m+' mois</b><br>'+fmt(x.p)+(sv>0?'<br><small>Vous gagnez '+fmt(sv)+'</small>':'')+'</button>'}).join('')+'</div></div>';
+  h+='<div class="card"><div class="t">2. Envoyez '+fmt(pl.p)+' par mobile money</div><p class="m">'+(PRO.om?'Orange Money : <b style="font-size:20px;color:var(--ink)">'+esc(PRO.om)+'</b><br><button class="ghost small" style="margin:6px 0 10px" onclick="copyNum(\''+esc(PRO.om)+'\')">Copier le numéro</button><br>':'')+(PRO.mtn?'MTN MoMo : <b>'+esc(PRO.mtn)+'</b><br>':'')+(PRO.om||PRO.mtn?'':'<b>Numéro à renseigner par le propriétaire de l’application.</b><br>')+'Dans le motif ou le message du transfert, écrivez votre identifiant : <b>'+S.sid+'</b>.</p></div>';
+  h+='<div class="card"><div class="t">3. Prévenez-nous et recevez votre code</div><p class="m">Le message est déjà écrit. Vous recevez votre code en quelques minutes, puis vous le tapez ci-dessous.</p>'+(wa?'<a class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa+'">Prévenir sur WhatsApp</a>':'')+'</div>';
   h+='<div class="card"><div class="t">J’ai un code</div><input id="ac" placeholder="Ex. A7K3Q9-261130-5F2D9" autocapitalize="characters" autocomplete="off"><button class="full" onclick="activate()">Activer</button></div>';
   return h}
+function pickPlan(m){planSel=m;render()}
+function copyNum(n){try{navigator.clipboard.writeText(n).then(function(){note('Numéro copié.')}).catch(function(){note('Copie impossible. Notez le numéro.')})}catch(e){note('Copie impossible. Notez le numéro.')}}
 function activate(){var c=$('ac').value.trim().toUpperCase().replace(/\s/g,''),m=/^([A-Z0-9]{6})-(\d{6})-([A-Z0-9]{5})$/.exec(c);
   if(!m||m[1]!==S.sid||chk(m[1],m[2])!==m[3]){note('Code non valide pour cette boutique.');return}
   var u='20'+m[2].slice(0,2)+'-'+m[2].slice(2,4)+'-'+m[2].slice(4,6);

@@ -935,7 +935,7 @@ function poData(){
   return {p:p,pr:pr,old:old,pct:pct,k:k,tx:tx};
 }
 function drawPoster(d,cb){
-  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
+  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   function fin(img){
     g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);
     g.fillStyle=d.k.c;g.fillRect(0,110,W,130);g.fillStyle='#fff';g.textAlign='center';g.font='800 72px '+F;g.fillText(d.k.l,W/2,200);

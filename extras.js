@@ -1062,6 +1062,54 @@ try{var mh=/^#cat=(.+)$/.exec(location.hash);if(mh){
   document.body.innerHTML=catPage(co);document.title=(co.s||'Catalogue');
 }}catch(e){}
 
+/* ================= VAGUE 3 ================= */
+/* --- 4. Njangi / tontine --- */
+window.NJID='';
+XV.njangi=function(){
+  S.nj=S.nj||[];
+  var h=back('outils')+'<h1>Njangi (tontine)</h1><p class="sub">Suivez qui a cotisé et qui reçoit à chaque tour.</p>';
+  h+='<div class="card"><label style="margin-top:0">Nom du groupe</label><input id="nj-n" placeholder="Ex. Njangi des commerçantes">'
+   +'<label>Cotisation par personne (FCFA)</label><input id="nj-a" type="number" inputmode="numeric" min="0">'
+   +'<label>Membres (un nom par ligne, dans l’ordre de passage)</label><textarea id="nj-m" rows="5" placeholder="Marie&#10;Esther&#10;Jeanne" style="width:100%"></textarea>'
+   +'<button class="full" onclick="njAdd()">Créer le groupe</button></div>';
+  h+=S.nj.length?S.nj.map(function(g){return '<div class="card"><div class="t">'+esc(g.name)+'</div><p class="m">'+g.mem.length+' membres – '+fmt(g.amt)+' chacun – Tour '+(g.r+1)+'</p><button class="full navy" style="margin-top:0" onclick="NJID=\''+g.id+'\';go(\'njg\')">Ouvrir</button></div>'}).join(''):'';
+  return h;
+};
+window.njAdd=function(){
+  var n=$('nj-n').value.trim(),a=parseFloat($('nj-a').value),m=$('nj-m').value.split('\n').map(function(x){return x.trim()}).filter(Boolean);
+  if(!n||!(a>0)||m.length<2){note('Indiquez le nom, la cotisation et au moins 2 membres.');return}
+  S.nj=S.nj||[];S.nj.push({id:uid(),name:n,amt:a,mem:m,r:0,paid:{},hist:[]});save();render();note('Groupe créé.');
+};
+function njGet(){return (S.nj||[]).filter(function(g){return g.id===NJID})[0]}
+XV.njg=function(){
+  var g=njGet();if(!g)return back('njangi')+'<p class="m">Groupe introuvable.</p>';
+  var ben=g.mem[g.r%g.mem.length],n=g.mem.filter(function(x){return g.paid[x]}).length,tot=n*g.amt;
+  var h=back('njangi')+'<h1>'+esc(g.name)+'</h1><p class="sub">Tour '+(g.r+1)+' – Cotisation : '+fmt(g.amt)+'</p>';
+  h+='<div class="card" style="text-align:center"><div class="m">Reçoit ce tour</div><div style="font-size:28px;font-weight:800">'+esc(ben)+'</div><div class="m">Collecté : <b>'+fmt(tot)+'</b> sur '+fmt(g.amt*g.mem.length)+'</div></div>';
+  h+='<div class="card">'+g.mem.map(function(x,i){var ok=g.paid[x];return '<div class="item"><div class="t">'+esc(x)+(x===ben?' ⭐':'')+'</div><button class="'+(ok?'':'ghost ')+'small" style="flex:0 0 auto" onclick="njPay('+i+')">'+(ok?'✓ Payé':'Pas encore payé')+'</button></div>'}).join('')+'</div>';
+  var miss=g.mem.filter(function(x){return !g.paid[x]});
+  if(miss.length)h+='<a class="btn ghost" style="display:block" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent('Rappel njangi « '+g.name+' » tour '+(g.r+1)+' : cotisation de '+fmt(g.amt)+'. Pas encore payé : '+miss.join(', ')+'. Merci !')+'">📲 Rappel au groupe sur WhatsApp</a>';
+  h+='<button class="full" onclick="njNext()">Passer au tour suivant</button><button class="ghost full" onclick="njDel()">Supprimer ce groupe</button>';
+  return h;
+};
+window.njPay=function(i){var g=njGet(),x=g.mem[i];g.paid[x]=!g.paid[x];save();render()};
+window.njNext=function(){var g=njGet(),miss=g.mem.filter(function(x){return !g.paid[x]});
+  ask('njn',miss.length?miss.length+' personne(s) n’ont pas payé.':'Tour complet.',function(){g.hist.push({r:g.r,ben:g.mem[g.r%g.mem.length],d:today(),n:g.mem.length-miss.length});g.r++;g.paid={};save();render()})};
+window.njDel=function(){ask('njd','Supprimer ce groupe ?',function(){S.nj=S.nj.filter(function(x){return x.id!==NJID});save();go('njangi')})};
+
+/* --- 6. Parrainage --- */
+function appUrl(){return location.origin+location.pathname}
+XV.parrain=function(){
+  var msg=parrMsg();
+  return back('outils')+'<h1>Parrainer un commerçant</h1><p class="sub">Aidez un autre commerçant à quitter son cahier, et gagnez 1 mois Pro gratuit.</p>'
+   +'<div class="card"><div class="t">Comment ça marche</div><p class="m">1. Envoyez le message ci-dessous à un commerçant.<br>2. Quand il prend un abonnement Pro, il indique votre code parrain.<br>3. Vous recevez 1 mois Pro offert.</p><p class="m">Votre code parrain : <b style="font-size:20px">'+esc(S.sid||'')+'</b></p></div>'
+   +'<div class="card"><p class="m" style="white-space:pre-line;color:var(--ink);margin-top:0">'+esc(msg)+'</p><a class="btn" style="display:block" target="_blank" rel="noopener" href="https://wa.me/?text='+encodeURIComponent(msg)+'">📲 Envoyer sur WhatsApp</a></div>';
+};
+function parrMsg(){return 'Bonjour ! J’utilise « Mon Carnet Digital » pour noter mes ventes, mon stock et les dettes de mes clients sur mon téléphone. Essai gratuit de 14 jours :\n'+appUrl()+'\nQuand tu prends l’abonnement, donne mon code parrain : '+(S.sid||'')}
+var _out9=XV.outils;
+XV.outils=function(){var t=function(a,b,id){return '<div class="card"><div class="t">'+a+'</div><p class="m">'+b+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
+  return _out9()+t('Njangi (tontine)','Suivez les cotisations et le tour de chacun.','njangi')+t('Parrainer un commerçant','Gagnez 1 mois Pro gratuit par commerçant parrainé.','parrain')};
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

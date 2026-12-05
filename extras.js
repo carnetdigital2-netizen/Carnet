@@ -1247,11 +1247,116 @@ E.forEach(function(x){var i=x.lastIndexOf('::');if(i>0){var k=x.slice(0,i),v=x.s
 ].forEach(function(p){PH.push(p)});
 [['Vos données sont gardées dans ce navigateur, sur cet appareil.','Your data is kept in this browser, on this device.'],[' Dernière sauvegarde : ',' Last backup: '],[' Envoyez la copie sur WhatsApp (à vous-même ou à un proche) ou copiez le texte.',' Send the copy on WhatsApp (to yourself or a relative) or copy the text.']].forEach(function(p){PH.push(p)});
 ['💡 Your real profit = sales − purchase price − expenses. Write down the purchase price of your 5 best-selling products.','💡 Set a credit limit for each customer and always ask for a promised payment date.','💡 Reorder before you run out: check every week which products you sell the most.','💡 Announce your new products and prices on your WhatsApp status with the app’s poster.'].forEach(function(v,i){EX[TIPS4[i]]=v});
+[['Mise en route de mon cahier','Set up my notebook'],['Photographiez les pages de votre cahier. Nous recopions vos dettes et votre stock, et vous les ajoutez en un clic. Aucune discussion à avoir.','Photograph the pages of your notebook. We copy your debts and stock, and you add them in one tap. No discussion needed.'],['1. Prenez vos photos','1. Take your photos'],['📷 Ajouter des photos','📷 Add photos'],['2. Payez','2. Pay'],['Collez ici le SMS de confirmation du paiement','Paste the payment confirmation SMS here'],['Collez le message reçu après le paiement','Paste the message received after payment'],['Envoyer ma commande','Send my order'],['Envoyer ma réponse','Send my reply'],['Vérifier et ajouter à mon carnet','Check and add to my ledger'],['Nouvelle commande','New order'],['🔄 Actualiser','🔄 Refresh'],['Reprendre l’envoi','Resume sending'],['Pas envie de recopier ?','Don’t want to copy it?'],['Photographiez vos pages : nous les recopions pour vous.','Photograph your pages: we copy them for you.'],['Faire recopier mon cahier','Have my notebook copied'],['Envoyez des photos de votre cahier : nous recopions vos dettes et votre stock.','Send photos of your notebook: we copy your debts and stock.'],
+['📥 Commande reçue. Nous vérifions votre paiement et vos photos.','📥 Order received. We are checking your payment and photos.'],['✍️ Votre cahier est en cours de saisie.','✍️ Your notebook is being typed in.'],['❓ Nous avons une question pour vous.','❓ We have a question for you.'],['✅ Votre cahier est prêt !','✅ Your notebook is ready!'],['🎉 Commande terminée.','🎉 Order completed.']].forEach(function(x){EX[x[0]]=x[1]});
+[[' Tarif : ','Price: '],['Maximum 10 photos.','Maximum 10 photos.'],[' pour ',' for ']].slice(0,1).forEach(function(p){PH.push(p)});
 EX['Collecté :']='Collected:';EX['Ex. Mama Adèle']='e.g. Mama Adele';EX['Ex. Fatou']='e.g. Fatou';
 PH.sort(function(a,b){return b[0].length-a[0].length});
 RX.push([/^(\d+) clients? en retard$/,'$1 customer(s) overdue'],[/^📲 Relancer mes clients \((\d+)\)$/,'📲 Chase my customers ($1)'],[/^(\d+) jours?$/,'$1 day(s)'],[/^≈ (\d+) jours?$/,'≈ $1 day(s)'],[/^de stock \((\d+) restant\)$/,'of stock ($1 left)'],
  [/^sur (\d[\d\s ]*FCFA)$/,'out of $1'],[/^Créer l’affiche \((\d+) produits?\)$/,'Create the poster ($1 product(s))'],[/(\d{2}\/\d{2}\/\d{4}) au (\d{2}\/\d{2}\/\d{4})/g,'$1 to $2']);
 })();
+
+/* ================= VAGUE 7 : mise en route du cahier (commande en ligne) ================= */
+var SB={url:'https://brgasbiviupkmvxxfege.supabase.co',key:'sb_publishable_Bc3DafpRFUGH_aw4q_ISJA_gQMQxnFT'};
+var CAH={maxPhotos:10,om:'656442067',tiers:[[3,2000],[6,3000],[10,4000]]};
+function chPrice(n){for(var i=0;i<CAH.tiers.length;i++)if(n<=CAH.tiers[i][0])return CAH.tiers[i][1];return CAH.tiers[CAH.tiers.length-1][1]}
+var chPhotos=[],chBusy=false,chForm={proof:'',ok:false};
+function sbH(extra){return Object.assign({apikey:SB.key},extra||{})}
+function sbRpc(fn,body){return fetch(SB.url+'/rest/v1/rpc/'+fn,{method:'POST',headers:sbH({'Content-Type':'application/json'}),body:JSON.stringify(body)}).then(function(r){if(!r.ok)throw new Error('http '+r.status);return r.text().then(function(t){return t?JSON.parse(t):null})})}
+function chToken(){var a=new Uint8Array(24);crypto.getRandomValues(a);return Array.prototype.map.call(a,function(x){return ('0'+x.toString(16)).slice(-2)}).join('')}
+function chCompress(file){return new Promise(function(res,rej){
+  var im=new Image(),u=URL.createObjectURL(file);
+  im.onerror=function(){URL.revokeObjectURL(u);rej(new Error('img'))};
+  im.onload=function(){
+    function go(max,q){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      c.toBlob(function(b){if(b&&b.size>1400000&&q>0.5)return go(max*0.8,q-0.12);URL.revokeObjectURL(u);b?res(b):rej(new Error('blob'))},'image/jpeg',q)}
+    go(1800,0.74)};
+  im.src=u})}
+window.chPick=function(files){
+  var l=Array.prototype.slice.call(files||[]);if(!l.length)return;
+  var room=CAH.maxPhotos-chPhotos.length;if(l.length>room){note('Maximum '+CAH.maxPhotos+' photos par commande.');l=l.slice(0,room)}
+  note('Préparation des photos…');
+  Promise.all(l.map(chCompress)).then(function(bs){bs.forEach(function(b){chPhotos.push({b:b,u:URL.createObjectURL(b)})});chKeep();render()}).catch(function(){note('Une photo n’a pas pu être lue. Réessayez.')});
+};
+window.chDel=function(i){var p=chPhotos.splice(i,1)[0];if(p)URL.revokeObjectURL(p.u);chKeep();render()};
+function chKeep(){var e=$('ch-pf');if(e)chForm.proof=e.value;var c=$('ch-ok');if(c)chForm.ok=c.checked}
+window.chKeep=chKeep;
+XV.cahier=function(){
+  var h=back('outils')+'<h1>Mise en route de mon cahier</h1>';
+  if(!S.cah){
+    chKeep();
+    var n=chPhotos.length,pr=n?chPrice(n):CAH.tiers[0][1];
+    h+='<p class="sub">Photographiez les pages de votre cahier. Nous recopions vos dettes et votre stock, et vous les ajoutez en un clic. Aucune discussion à avoir.</p>'
+     +'<div class="card"><div class="t">1. Prenez vos photos</div><p class="m">À plat, en pleine lumière, sans ombre. Une page par photo, écriture bien lisible. Pas de pages anciennes déjà payées. Maximum '+CAH.maxPhotos+' photos.</p>'
+     +'<input type="file" id="ch-f" accept="image/*" multiple style="display:none" onchange="chPick(this.files)"><button class="full" style="margin-top:0" onclick="$(\'ch-f\').click()">📷 Ajouter des photos</button>'
+     +(n?'<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px">'+chPhotos.map(function(p,i){return '<div style="position:relative"><img src="'+p.u+'" style="width:100%;height:90px;object-fit:cover;border-radius:10px"><button class="ghost small" style="position:absolute;top:2px;right:2px;padding:2px 8px;min-height:0" onclick="chDel('+i+')">✕</button></div>'}).join('')+'</div><p class="m">'+n+' photo'+(n>1?'s':'')+'</p>':'')+'</div>';
+    h+='<div class="card"><div class="t">2. Payez</div><p class="m">Tarif : <b>'+fmt(pr)+'</b> '+(n?'pour '+n+' photo'+(n>1?'s':''):'(jusqu’à 3 photos)')+'. '+CAH.tiers.map(function(t,i){return (i?(CAH.tiers[i-1][0]+1):1)+' à '+t[0]+' photos : '+fmt(t[1])}).join(' · ')+'.</p>'
+     +'<a class="btn" style="display:block" href="tel:%23150*1*1*'+esc(CAH.om)+'*'+pr+'*2%23">📲 Payer '+fmt(pr)+' par Orange Money</a>'
+     +'<label>Collez ici le SMS de confirmation du paiement</label><textarea id="ch-pf" rows="3" oninput="chKeep()" placeholder="Collez le message reçu après le paiement">'+esc(chForm.proof)+'</textarea></div>';
+    h+='<div class="card"><label class="item" style="display:flex;gap:10px;align-items:flex-start;margin:0"><input type="checkbox" id="ch-ok" style="width:22px;height:22px;flex:none" '+(chForm.ok?'checked ':'')+'onchange="chKeep()"><span class="m" style="margin:0">J’accepte que mes photos soient lues pour recopier mon cahier. Elles ne sont vues que par l’équipe et sont supprimées après la livraison.</span></label></div>'
+     +'<button class="full" onclick="chSend()">Envoyer ma commande</button>';
+    return h;
+  }
+  var c=S.cah,st=c.status||'recue';
+  h+='<div class="card" style="text-align:center"><div class="m">Commande</div><div style="font-size:18px;font-weight:800">'+esc(c.ref||'')+'</div><div class="m">'+c.pages+' photo'+(c.pages>1?'s':'')+' – '+fmt(c.price)+'</div></div>';
+  if(c.up<c.pages)h+='<div class="card"><p class="m" style="margin-top:0">Envoi des photos en cours : '+c.up+' sur '+c.pages+'.</p><button class="full" onclick="chResume()">Reprendre l’envoi</button></div>';
+  var tx={recue:'📥 Commande reçue. Nous vérifions votre paiement et vos photos.',en_cours:'✍️ Votre cahier est en cours de saisie.',question:'❓ Nous avons une question pour vous.',prete:'✅ Votre cahier est prêt !',terminee:'🎉 Commande terminée.',annulee:'Cette commande a été annulée. Si vous avez payé, contactez le support.'}[st]||'';
+  h+='<div class="card"><div class="t">'+tx+'</div>';
+  if(st==='question')h+='<p class="m" style="color:var(--ink)">'+esc(c.question||'')+'</p><input id="ch-an" placeholder="Votre réponse (court)" maxlength="200"><button class="full" onclick="chAnswer()">Envoyer ma réponse</button>';
+  if(st==='prete')h+='<p class="m">Vérifiez bien les montants avant d’ajouter. Vous pourrez corriger les lignes.</p><button class="full" onclick="chOpenResult()">Vérifier et ajouter à mon carnet</button>';
+  if(st==='terminee')h+='<button class="ghost full" onclick="chNew()">Nouvelle commande</button>';
+  h+='<button class="ghost full" onclick="chRefresh(1)">🔄 Actualiser</button></div>';
+  return h;
+};
+window.chSend=function(){
+  chKeep();if(chBusy)return;
+  var n=chPhotos.length,pf=(chForm.proof||'').trim();
+  if(!n){note('Ajoutez au moins une photo.');return}
+  if(pf.length<15){note('Collez le SMS de confirmation du paiement.');return}
+  if(!chForm.ok){note('Cochez la case d’accord.');return}
+  chBusy=true;note('Envoi de la commande…');
+  var tok=chToken(),price=chPrice(n);
+  sbRpc('cahier_create',{p_token:tok,p_sid:S.sid||'',p_shop:S.shop||'',p_phone:S.shopTel||'',p_pages:n,p_pay_txt:pf}).then(function(id){
+    S.cah={tok:tok,id:id,ref:String(id).slice(0,8).toUpperCase(),pages:n,price:price,up:0,status:'recue'};save();chBusy=false;chResume();
+  }).catch(function(){chBusy=false;note('Envoi impossible. Vérifiez votre connexion et réessayez.')});
+};
+window.chResume=function(){
+  var c=S.cah;if(!c||chBusy)return;chBusy=true;
+  (function next(){
+    if(c.up>=c.pages||c.up>=chPhotos.length){chBusy=false;if(c.up>=c.pages){chPhotos.forEach(function(p){URL.revokeObjectURL(p.u)});chPhotos=[];note('Photos envoyées.')}else note('Photos perdues (application fermée). Contactez le support.');save();render();return}
+    var p=chPhotos[c.up];
+    fetch(SB.url+'/storage/v1/object/cahiers/'+c.tok+'/'+(c.up+1)+'.jpg',{method:'POST',headers:sbH({'Content-Type':'image/jpeg'}),body:p.b}).then(function(r){
+      if(!r.ok&&r.status!==409)throw new Error('http '+r.status);c.up++;save();render();next()}).catch(function(){chBusy=false;note('Envoi interrompu : touchez « Reprendre l’envoi ».');render()});
+  })();
+};
+window.chRefresh=function(manual){
+  var c=S.cah;if(!c)return;
+  sbRpc('cahier_get',{p_token:c.tok}).then(function(r){var o=r&&r[0];if(!o)return;
+    var ch=(c.status!==o.status)||(c.question!==o.question);
+    c.status=o.status;c.question=o.question;c.result=o.result;save();if(ch||manual){if(manual&&!ch)note('À jour.');render()}
+  }).catch(function(){if(manual)note('Connexion impossible.')});
+};
+window.chAnswer=function(){var v=($('ch-an').value||'').trim();if(!v){note('Écrivez votre réponse.');return}
+  sbRpc('cahier_answer',{p_token:S.cah.tok,p_answer:v}).then(function(){S.cah.status='en_cours';save();render();note('Réponse envoyée.')}).catch(function(){note('Envoi impossible.')})};
+window.chOpenResult=function(){
+  var r=S.cah.result||{};go('reprise');
+  setTimeout(function(){var d=$('rp-d'),p=$('rp-p');if(d)d.value=r.d||'';if(p)p.value=r.p||'';if(window.repView)repView()},60);
+};
+window.chNew=function(){S.cah=null;chPhotos=[];chForm={proof:'',ok:false};save();render()};
+var _repGo7=window.repGo;
+window.repGo=function(){
+  var a=S.clients.length,b=S.products.length,fromOrder=S.cah&&S.cah.status==='prete';
+  _repGo7();
+  if(fromOrder&&(S.clients.length!==a||S.products.length!==b)){
+    sbRpc('cahier_close',{p_token:S.cah.tok}).catch(function(){});S.cah.status='terminee';save();
+  }
+};
+var _rep7=XV.reprise;
+XV.reprise=function(){return _rep7()+(S.cah?'':'<div class="card"><div class="t">Pas envie de recopier ?</div><p class="m">Photographiez vos pages : nous les recopions pour vous.</p><button class="full navy" style="margin-top:0" onclick="go(\'cahier\')">Faire recopier mon cahier</button></div>')};
+var _out7=XV.outils;
+XV.outils=function(){return _out7()+'<div class="card"><div class="t">Mise en route de mon cahier</div><p class="m">Envoyez des photos de votre cahier : nous recopions vos dettes et votre stock.</p><button class="full navy" style="margin-top:0" onclick="go(\'cahier\')">Ouvrir</button></div>'};
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.cah&&S.cah.status!=='terminee'&&tab==='cahier')chRefresh(0)});
+(function(){var f=XV.cahier;XV.cahier=function(){if(S.cah&&!window._chPoll){window._chPoll=1;setTimeout(function(){window._chPoll=0;if(tab==='cahier')chRefresh(0)},400)}return f()}})();
 
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';

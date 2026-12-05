@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Gestion des cahiers</title>
+<style>
+:root{--navy:#0b1b3a;--gold:#e8c15a;--cream:#f7f3e9;--ink:#0b1b3a;--mut:#5b6785;--red:#b3261e;--green:#14592f}
+*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:var(--cream);color:var(--ink);padding:14px;max-width:760px;margin:0 auto}
+h1{font-size:22px;margin:8px 0}h2{font-size:17px;margin:14px 0 6px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+input,textarea,select{width:100%;padding:10px;border:1px solid #d8d2c0;border-radius:10px;font-size:16px;margin:6px 0;font-family:inherit}
+button{background:var(--gold);color:#000;border:0;border-radius:10px;padding:12px 14px;font-weight:700;font-size:15px;cursor:pointer;margin:4px 4px 4px 0}
+button.ghost{background:#fff;border:1px solid #cfc7ae}button.navy{background:var(--navy);color:#fff}button.red{background:#fff;color:var(--red);border:1px solid var(--red)}
+.m{color:var(--mut);font-size:14px}.tag{display:inline-block;padding:2px 9px;border-radius:12px;font-size:12px;font-weight:700;background:#eee}
+.tag.recue{background:#ffe9a8}.tag.en_cours{background:#cfe4ff}.tag.question{background:#ffd3cf}.tag.prete{background:#d3f2dc}.tag.terminee{background:#e5e5e5}
+.row{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ph{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.ph img{width:100%;border-radius:10px;border:1px solid #ddd}
+.list .card{cursor:pointer}pre{white-space:pre-wrap;background:#faf7ee;padding:8px;border-radius:8px;font-size:13px;margin:6px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:10px 16px;border-radius:12px;display:none;max-width:90%}
+</style></head><body>
+<h1>Gestion des cahiers</h1><div id="app"></div><div id="toast"></div>
+<script>
+var SB={url:'https://brgasbiviupkmvxxfege.supabase.co',key:'sb_publishable_Bc3DafpRFUGH_aw4q_ISJA_gQMQxnFT'};
+var Q=['Ligne illisible : écrivez le nom ou le montant correct.','Le montant ne se lit pas bien : pouvez-vous le préciser ?','Le paiement n’est pas arrivé : vérifiez votre message de confirmation.','Cette page est coupée : quelle est la dette totale de cette ligne ?'];
+var ST={recue:'Reçue',en_cours:'En cours',question:'Question posée',prete:'Prête',terminee:'Terminée',annulee:'Annulée'};
+var sess=null,orders=[],cur=null,view='login',email='',msg='';
+function $(i){return document.getElementById(i)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function note(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(note.t);note.t=setTimeout(function(){e.style.display='none'},2600)}
+function ld(){try{sess=JSON.parse(localStorage.getItem('gc_sess'))}catch(e){sess=null}}
+function sv(){try{localStorage.setItem('gc_sess',JSON.stringify(sess))}catch(e){}}
+function refresh(){
+  if(!sess||!sess.refresh_token)return Promise.reject(new Error('nosess'));
+  return fetch(SB.url+'/auth/v1/token?grant_type=refresh_token',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({refresh_token:sess.refresh_token})}).then(function(r){if(!r.ok)throw new Error('expired');return r.json()}).then(function(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,email:sess.email};sv()});
+}
+function api(path,opt,retry){
+  opt=opt||{};opt.headers=Object.assign({apikey:SB.key,Authorization:'Bearer '+(sess&&sess.access_token)},opt.headers||{});
+  return fetch(SB.url+path,opt).then(function(r){
+    if(r.status===401&&!retry)return refresh().then(function(){return api(path,opt,1)});
+    return r});
+}
+function logout(){sess=null;try{localStorage.removeItem('gc_sess')}catch(e){}view='login';draw()}
+function sendCode(){
+  email=$('em').value.trim().toLowerCase();if(!email)return;
+  fetch(SB.url+'/auth/v1/otp',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:email,create_user:true})}).then(function(r){if(!r.ok)throw 0;view='code';draw();note('Code envoyé par e-mail.')}).catch(function(){note('Envoi impossible.')});
+}
+function verify(){
+  var c=$('cd').value.trim();
+  fetch(SB.url+'/auth/v1/verify',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({type:'email',email:email,token:c})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,email:email};sv();loadOrders()}).catch(function(){note('Code incorrect.')});
+}
+function loadOrders(){
+  api('/rest/v1/cahier_orders?select=*&order=created_at.desc&limit=100').then(function(r){
+    if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(l){orders=l;view='list';draw()}).catch(function(e){
+    if(String(e.message)==='nosess'||String(e.message)==='expired'){logout();return}
+    note('Chargement impossible. Votre e-mail est-il bien administrateur ?');view='list';orders=[];draw()});
+}
+function dt(s){try{return new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return s}}
+function draw(){
+  var h='';
+  if(view==='login')h='<div class="card"><p>Connexion réservée à l’équipe. Un code sera envoyé à votre e-mail.</p><input id="em" type="email" placeholder="Votre e-mail" value="'+esc(email)+'"><button onclick="sendCode()">Recevoir le code</button></div>';
+  else if(view==='code')h='<div class="card"><p>Code reçu par e-mail à <b>'+esc(email)+'</b></p><input id="cd" inputmode="numeric" placeholder="Code à 6 chiffres"><button onclick="verify()">Se connecter</button><button class="ghost" onclick="view=\'login\';draw()">Changer d’e-mail</button></div>';
+  else if(view==='list'){
+    h='<div class="row"><span class="m">'+esc(sess&&sess.email)+'</span><span><button class="ghost" onclick="loadOrders()">🔄</button><button class="ghost" onclick="logout()">Sortir</button></span></div><div class="list">';
+    var order={question:0,recue:1,en_cours:2,prete:3,terminee:4,annulee:5};
+    var l=orders.slice();
+    h+=l.length?l.map(function(o){return '<div class="card" onclick="openO(\''+o.id+'\')"><div class="row"><b>'+esc(o.shop||'(sans nom)')+'</b><span class="tag '+esc(o.status)+'">'+esc(ST[o.status]||o.status)+'</span></div><div class="m">'+esc(o.id.slice(0,8).toUpperCase())+' · '+o.pages+' photo(s) · '+dt(o.created_at)+'</div></div>'}).join(''):'<div class="card m">Aucune commande.</div>';
+    h+='</div>';
+  }else if(view==='order'&&cur){
+    var o=cur;
+    h='<button class="ghost" onclick="loadOrders()">← Commandes</button>';
+    h+='<div class="card"><div class="row"><b>'+esc(o.shop||'(sans nom)')+'</b><span class="tag '+esc(o.status)+'">'+esc(ST[o.status]||o.status)+'</span></div>'
+      +'<div class="m">Réf. '+esc(o.id.slice(0,8).toUpperCase())+' · '+o.pages+' photo(s) · '+dt(o.created_at)+'<br>Identifiant client : '+esc(o.sid||'-')+' · Tél. boutique : '+esc(o.phone||'-')+'</div>'
+      +'<h2>Preuve de paiement</h2><pre>'+esc(o.pay_txt||'')+'</pre>'
+      +(o.status==='question'?'<p class="m">Question posée : '+esc(o.question||'')+'</p>':'')+(o.answer?'<p><b>Réponse du commerçant :</b> '+esc(o.answer)+'</p>':'')+'</div>';
+    h+='<h2>Photos</h2><div id="ph" class="ph"><span class="m">Chargement…</span></div>';
+    h+='<h2>Saisie</h2><div class="card"><label class="m">Dettes (une ligne par client : nom montant téléphone date)</label><textarea id="rd" rows="8" placeholder="Tante Rose 25000 677000001 12/12">'+esc((o.result||{}).d||'')+'</textarea>'
+      +'<label class="m">Stock (nom, prix de vente, quantité, prix d’achat)</label><textarea id="rp" rows="8" placeholder="Riz 25kg, 18000, 12, 15500">'+esc((o.result||{}).p||'')+'</textarea>'
+      +'<button onclick="saveR(\'en_cours\')">Enregistrer le brouillon</button><button class="navy" onclick="saveR(\'prete\')">✅ Marquer prête</button></div>';
+    h+='<h2>Question au commerçant</h2><div class="card"><select id="qs" onchange="$(\'qt\').value=this.value"><option value="">Choisir…</option>'+Q.map(function(q){return '<option>'+esc(q)+'</option>'}).join('')+'</select><input id="qt" maxlength="300" placeholder="Votre question (courte)"><button onclick="ask()">Envoyer la question</button></div>';
+    h+='<div class="card"><button class="red" onclick="delPh()">🗑 Supprimer les photos</button><button class="red" onclick="cancelO()">Annuler la commande</button><p class="m">Supprimez les photos dès que le client a validé son cahier.</p></div>';
+  }
+  $('app').innerHTML=h;
+  if(view==='order'&&cur)loadPh();
+}
+function openO(id){cur=orders.filter(function(o){return o.id===id})[0];view='order';draw();if(cur&&cur.status==='recue')patch({status:'en_cours'},1)}
+function patch(b,silent){
+  b.updated_at=new Date().toISOString();
+  return api('/rest/v1/cahier_orders?id=eq.'+cur.id,{method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(b)}).then(function(r){if(!r.ok)throw 0;Object.assign(cur,b);orders.forEach(function(o){if(o.id===cur.id)Object.assign(o,b)});if(!silent)note('Enregistré.');return true}).catch(function(){note('Échec de l’enregistrement.');return false});
+}
+function saveR(st){
+  var r={d:$('rd').value,p:$('rp').value};
+  if(st==='prete'&&!r.d.trim()&&!r.p.trim()){note('Rien à envoyer : remplissez au moins une liste.');return}
+  patch({result:r,status:st}).then(function(ok){if(ok){draw()}});
+}
+function ask(){var q=$('qt').value.trim();if(!q){note('Écrivez ou choisissez une question.');return}patch({status:'question',question:q,answer:null}).then(function(ok){if(ok)draw()})}
+function cancelO(){if(!confirm('Annuler cette commande ?'))return;patch({status:'annulee'}).then(function(ok){if(ok)draw()})}
+function loadPh(){
+  api('/storage/v1/object/list/cahiers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:cur.token,limit:100,sortBy:{column:'name',order:'asc'}})}).then(function(r){return r.json()}).then(function(l){
+    var paths=(l||[]).filter(function(x){return x.name}).map(function(x){return cur.token+'/'+x.name});
+    paths.sort(function(a,b){return parseInt(a.split('/')[1])-parseInt(b.split('/')[1])});
+    var box=$('ph');if(!box)return;if(!paths.length){box.innerHTML='<span class="m">Aucune photo (déjà supprimées ou pas encore envoyées).</span>';return}
+    return api('/storage/v1/object/sign/cahiers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:3600,paths:paths})}).then(function(r){return r.json()}).then(function(s){
+      box.innerHTML=(s||[]).map(function(x){var u=x.signedURL?SB.url+'/storage/v1'+x.signedURL:'';return u?'<a href="'+esc(u)+'" target="_blank" rel="noopener"><img src="'+esc(u)+'" alt=""></a>':''}).join('')});
+  }).catch(function(){var b=$('ph');if(b)b.innerHTML='<span class="m">Photos indisponibles.</span>'});
+}
+function delPh(){
+  if(!confirm('Supprimer définitivement les photos de cette commande ?'))return;
+  api('/storage/v1/object/list/cahiers',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefix:cur.token,limit:100})}).then(function(r){return r.json()}).then(function(l){
+    var ps=(l||[]).filter(function(x){return x.name}).map(function(x){return cur.token+'/'+x.name});if(!ps.length){note('Aucune photo.');return}
+    return api('/storage/v1/object/cahiers',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:ps})}).then(function(r){if(!r.ok)throw 0;note('Photos supprimées.');loadPh()})}).catch(function(){note('Suppression impossible.')});
+}
+ld();if(sess&&sess.access_token){view='list';loadOrders()}else draw();
+</script></body></html>

@@ -1111,7 +1111,7 @@ XV.outils=function(){var t=function(a,b,id){return '<div class="card"><div class
   return _out9()+t('Njangi (tontine)','Suivez les cotisations et le tour de chacun.','njangi')+t('Parrainer un commerçant','Gagnez 1 mois Pro gratuit par commerçant parrainé.','parrain')};
 
 /* ================= VAGUE 4 : Club + parrainage auto ================= */
-var CLUB_URL='';   // <- collez ici le lien d'invitation WhatsApp du Club (https://chat.whatsapp.com/...)
+var CLUB_URL='https://whatsapp.com/channel/0029VbDy6Sq5a241cB987V45';   // <- collez ici le lien d'invitation WhatsApp du Club (https://chat.whatsapp.com/...)
 try{var pq=/[?&]p=([A-Za-z0-9\-]{3,20})/.exec(location.search);
   if(pq&&!S.ref&&String(pq[1]).toUpperCase()!==String(S.sid).toUpperCase()){S.ref=pq[1].toUpperCase();save()}}catch(e){}
 var _pm4=proMsg;

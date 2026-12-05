@@ -1147,31 +1147,41 @@ function ssSel(){return S.products.filter(function(p){return p.qty>0&&SS[p.id]})
 var ssCv=null,ssTx='';
 window.ssMake=function(){
   var l=ssSel();if(!l.length){note('Cochez au moins un produit.');return}
-  var more=l.length>10;l=l.slice(0,10);
-  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
-  g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);g.fillStyle='#1b9e5a';g.fillRect(0,110,W,130);
-  g.textAlign='center';g.fillStyle='#fff';g.font='800 72px '+F;g.fillText('DISPONIBLE',W/2,200);
-  g.fillStyle='#f6efdc';g.font='700 56px '+F;g.fillText(clipTxt(g,S.shop||'Ma boutique',W-100),W/2,330);
-  g.fillStyle='#e8c15a';g.font='400 36px '+F;g.fillText('En stock aujourd’hui · '+dfr(today()),W/2,392);
-  var y=500,rh=Math.min(120,Math.floor(1150/l.length));
-  l.forEach(function(p,i){
-    g.fillStyle=i%2?'#12264d':'#0f2145';g.fillRect(50,y-rh+30,W-100,rh-8);
-    g.textAlign='left';g.fillStyle='#fff';g.font='700 46px '+F;
-    var pr=p.price?fmt(p.price):'',g2=g;g.textAlign='right';g.fillStyle='#e8c15a';g.font='800 46px '+F;g.fillText(pr,W-80,y+(rh>100?12:6));
-    var pw=pr?g.measureText(pr).width:0;
-    g.textAlign='left';g.fillStyle='#fff';g.font='700 46px '+F;g.fillText(clipTxt(g,p.name,W-200-pw-30),80,y+(rh>100?12:6));
-    y+=rh;
+  var MAXP=8,more=l.length>MAXP;l=l.slice(0,MAXP);
+  var imgs=l.map(function(p){return new Promise(function(res){if(!p.pic)return res(null);var im=new Image();im.onload=function(){res(im)};im.onerror=function(){res(null)};im.src=p.pic})});
+  Promise.all(imgs).then(function(im){
+    var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+    g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);g.fillStyle='#1b9e5a';g.fillRect(0,100,W,120);
+    g.textAlign='center';g.fillStyle='#fff';g.font='800 68px '+F;g.fillText('DISPONIBLE',W/2,184);
+    g.fillStyle='#f6efdc';g.font='700 54px '+F;g.fillText(clipTxt(g,S.shop||'Ma boutique',W-100),W/2,300);
+    g.fillStyle='#e8c15a';g.font='400 34px '+F;g.fillText('En stock aujourd’hui · '+dfr(today()),W/2,356);
+    var n=l.length,cols=n===1?1:2,rows=Math.ceil(n/cols),top=400,avail=1250,gap=26,mx=50;
+    var cw=Math.floor((W-2*mx-gap*(cols-1))/cols),ch=Math.min(n===1?900:600,Math.floor((avail-gap*(rows-1))/rows));
+    var tz=n<=4?120:100,ph=ch-tz;
+    l.forEach(function(p,i){
+      var r=Math.floor(i/cols),c=i%cols,items=(r===rows-1)?n-r*cols:cols,off=(cols-items)*(cw+gap)/2;
+      var x=mx+c*(cw+gap)+off,y=top+r*(ch+gap);
+      g.save();g.beginPath();g.roundRect?g.roundRect(x,y,cw,ch,28):g.rect(x,y,cw,ch);g.clip();
+      g.fillStyle='#ffffff';g.fillRect(x,y,cw,ch);
+      if(im[i]){var s=Math.max(cw/im[i].width,ph/im[i].height),w=im[i].width*s,h=im[i].height*s;g.save();g.beginPath();g.rect(x,y,cw,ph);g.clip();g.drawImage(im[i],x+cw/2-w/2,y+ph/2-h/2,w,h);g.restore()}
+      else{g.fillStyle='#e9e2cf';g.fillRect(x,y,cw,ph);g.fillStyle='#b9a56a';g.textAlign='center';g.font='800 '+Math.round(ph*0.5)+'px '+F;g.fillText((p.name||'?').charAt(0).toUpperCase(),x+cw/2,y+ph/2+ph*0.17)}
+      g.fillStyle='#0b1b3a';g.fillRect(x,y+ph,cw,tz);
+      g.textAlign='center';g.fillStyle='#fff';g.font='700 '+(n<=4?40:34)+'px '+F;g.fillText(clipTxt(g,p.name,cw-30),x+cw/2,y+ph+(n<=4?48:42));
+      g.fillStyle='#e8c15a';g.font='800 '+(n<=4?46:40)+'px '+F;g.fillText(p.price?fmt(p.price):'',x+cw/2,y+ph+(n<=4?100:88));
+      g.restore();
+    });
+    var fy=1730;g.textAlign='center';
+    var sub=[S.shopTel,S.addr].filter(Boolean).join(' · ');if(sub){g.fillStyle='#e8c15a';g.font='700 42px '+F;g.fillText(clipTxt(g,sub,W-100),W/2,fy)}
+    g.fillStyle='#f6efdc';g.font='400 36px '+F;g.fillText('Passez ou écrivez-moi !',W/2,fy+62);
+    g.fillStyle='#6f7fa3';g.font='400 26px '+F;g.fillText('Fait avec Mon Carnet Digital',W/2,H-30);
+    ssCv=cv;
+    ssTx='✅ DISPONIBLE chez '+(S.shop||'ma boutique')+'\n\n'+l.map(function(p){return '• '+p.name+(p.price?' : '+fmt(p.price):'')}).join('\n')+(more?'\n… et d’autres produits':'')+'\n\n'+(S.shopTel?'📞 '+S.shopTel+'\n':'')+(S.addr?'📍 '+S.addr+'\n':'')+'Passez ou écrivez-moi !';
+    var box=$('ss-prev');cv.style.cssText='width:60%;max-width:300px;border-radius:14px;display:block;margin:0 auto 12px';box.innerHTML='';box.appendChild(cv);
+    var w2=document.createElement('div');
+    w2.innerHTML=(more?'<p class="m" style="color:#b3261e">L’affiche montre les 8 premiers produits cochés. Faites une deuxième affiche pour les autres.</p>':'')+'<div class="card"><div class="t">Texte prêt à coller</div><p class="m" style="white-space:pre-line;color:var(--ink)">'+esc(ssTx)+'</p><button class="ghost full" onclick="ssCopy()">Copier le texte</button></div><button class="full" onclick="ssShare()">📲 Publier sur mon statut WhatsApp</button><p class="m">Dans la liste qui s’ouvre, choisissez WhatsApp puis « Mon statut ».</p>';
+    box.appendChild(w2);
   });
-  var fy=1740;g.textAlign='center';
-  var sub=[S.shopTel,S.addr].filter(Boolean).join(' · ');if(sub){g.fillStyle='#e8c15a';g.font='700 42px '+F;g.fillText(clipTxt(g,sub,W-100),W/2,fy)}
-  g.fillStyle='#f6efdc';g.font='400 36px '+F;g.fillText('Passez ou écrivez-moi !',W/2,fy+62);
-  g.fillStyle='#6f7fa3';g.font='400 26px '+F;g.fillText('Fait avec Mon Carnet Digital',W/2,H-30);
-  ssCv=cv;
-  ssTx='✅ DISPONIBLE chez '+(S.shop||'ma boutique')+'\n\n'+l.map(function(p){return '• '+p.name+(p.price?' : '+fmt(p.price):'')}).join('\n')+(more?'\n… et d’autres produits':'')+'\n\n'+(S.shopTel?'📞 '+S.shopTel+'\n':'')+(S.addr?'📍 '+S.addr+'\n':'')+'Passez ou écrivez-moi !';
-  var box=$('ss-prev');cv.style.cssText='width:60%;max-width:300px;border-radius:14px;display:block;margin:0 auto 12px';box.innerHTML='';box.appendChild(cv);
-  var w=document.createElement('div');
-  w.innerHTML=(more?'<p class="m" style="color:#b3261e">L’affiche montre les 10 premiers produits cochés. Faites une deuxième affiche pour les autres.</p>':'')+'<div class="card"><div class="t">Texte prêt à coller</div><p class="m" style="white-space:pre-line;color:var(--ink)">'+esc(ssTx)+'</p><button class="ghost full" onclick="ssCopy()">Copier le texte</button></div><button class="full" onclick="ssShare()">📲 Publier sur mon statut WhatsApp</button><p class="m">Dans la liste qui s’ouvre, choisissez WhatsApp puis « Mon statut ».</p>';
-  box.appendChild(w);
 };
 window.ssShare=function(){if(ssCv)shareCv(ssCv,'stock-statut.png',ssTx)};
 window.ssCopy=function(){try{navigator.clipboard.writeText(ssTx).then(function(){note('Texte copié.')},function(){note('Copie impossible.')})}catch(e){note('Copie impossible.')}};

@@ -970,6 +970,98 @@ window.poCopy=function(){try{navigator.clipboard.writeText(poTx).then(function()
 var _out3=XV.outils;
 XV.outils=function(){return _out3()+'<div class="card"><div class="t">Affiche pour mon statut WhatsApp</div><p class="m">Annoncez un nouveau produit, une promo ou un déstockage à vos proches.</p><button class="full navy" style="margin-top:0" onclick="go(\'affiche\')">Ouvrir</button></div>'};
 
+/* ================= VAGUE 2 ================= */
+/* --- 2. Ce que je dois (fournisseurs) --- */
+function supTot(){return (S.sup||[]).reduce(function(a,x){return a+(x.balance>0?x.balance:0)},0)}
+XV.fourn=function(){
+  S.sup=S.sup||[];
+  var h=back('outils')+'<h1>Ce que je dois</h1><p class="sub">Les marchandises prises à crédit chez vos fournisseurs.</p>';
+  h+='<div class="card" style="text-align:center"><div class="m">Total à payer</div><div style="font-size:34px;font-weight:800">'+fmt(supTot())+'</div></div>';
+  h+='<div class="card"><label style="margin-top:0">Fournisseur</label><input id="sp-n" placeholder="Ex. Grossiste Mokolo">'
+   +'<label>Montant dû (FCFA)</label><input id="sp-a" type="number" inputmode="numeric" min="0">'
+   +'<label>À payer avant le (facultatif)</label><input id="sp-d" type="date">'
+   +'<label>Note (facultatif)</label><input id="sp-t" placeholder="Ex. 10 sacs de riz">'
+   +'<button class="full" onclick="supAdd()">Ajouter</button></div>';
+  var l=S.sup.filter(function(x){return x.balance>0}).sort(function(a,b){return (a.due||'9')<(b.due||'9')?-1:1});
+  h+='<div class="card">'+(l.length?l.map(function(x){var lt=x.due&&x.due<today();
+    return '<div class="item" style="display:block"><div style="display:flex;justify-content:space-between"><div class="t">'+esc(x.name)+'</div><b>'+fmt(x.balance)+'</b></div>'
+     +'<div class="m">'+(x.due?(lt?'<span style="color:#b3261e">En retard : ':'À payer avant le ')+dfr(x.due)+(lt?'</span>':''):'Sans date limite')+(x.note?' – '+esc(x.note):'')+'</div>'
+     +'<div class="row" style="margin-top:8px"><input id="sp-p'+x.id+'" type="number" inputmode="numeric" min="0" placeholder="Montant payé" style="margin:0"><button class="ghost small" style="flex:0 0 auto" onclick="supPay(\''+x.id+'\')">Payer</button></div></div>'}).join(''):'<div class="empty">Vous ne devez rien. 🎉</div>')+'</div>';
+  return h;
+};
+window.supAdd=function(){
+  var n=$('sp-n').value.trim(),a=parseFloat($('sp-a').value);if(!n||!(a>0)){note('Indiquez le fournisseur et le montant.');return}
+  S.sup=S.sup||[];var x=S.sup.filter(function(y){return y.name.toLowerCase()===n.toLowerCase()})[0];
+  if(!x){x={id:uid(),name:n,balance:0,due:'',note:'',history:[]};S.sup.push(x)}
+  x.balance+=a;if($('sp-d').value)x.due=$('sp-d').value;x.note=$('sp-t').value.trim()||x.note;x.history.push({d:today(),t:'dette',a:a});
+  save();render();note('Ajouté.');
+};
+window.supPay=function(id){
+  var x=(S.sup||[]).filter(function(y){return y.id===id})[0],a=parseFloat($('sp-p'+id).value);if(!x||!(a>0)){note('Indiquez le montant payé.');return}
+  a=Math.min(a,x.balance);x.balance-=a;x.history.push({d:today(),t:'paiement',a:a});if(x.balance<=0)x.due='';
+  save();render();note('Paiement noté : '+fmt(a)+'.');
+};
+var _home4=vHome;
+vHome=function(){var h=_home4();if(role==='emp'||!supTot())return h;
+  var near=(S.sup||[]).filter(function(x){return x.balance>0&&x.due&&x.due<=addDays(today(),3)}).length;
+  return h+'<div class="card" onclick="go(\'fourn\')" style="cursor:pointer"><div class="t">📤 Ce que je dois</div><div class="m"><b>'+fmt(supTot())+'</b> à payer à vos fournisseurs'+(near?' – '+near+' échéance(s) proche(s)':'')+'</div></div>'};
+
+/* --- 8. Caisse tactile : boutons produits --- */
+var _sales8=vSales;
+vSales=function(){
+  var h=_sales8();if(!S.products.length)return h;
+  var cnt={};S.sales.slice(-300).forEach(function(s){if(s.pid)cnt[s.pid]=(cnt[s.pid]||0)+1});
+  var ps=S.products.filter(function(p){return p.price>0}).sort(function(a,b){return (cnt[b.id]||0)-(cnt[a.id]||0)}).slice(0,12);if(!ps.length)return h;
+  var tiles='<div class="card"><div class="t">Vente rapide</div><p class="m" style="margin-top:0">Touchez un produit pour l’ajouter au panier.</p><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">'
+   +ps.map(function(p){var n=cart.filter(function(l){return l.pid===p.id}).reduce(function(a,l){return a+l.qty},0);
+    return '<button class="ghost" style="padding:8px 4px;min-height:64px;font-size:14px;line-height:1.2;position:relative" onclick="tile(\''+p.id+'\')">'+esc(p.name)+'<br><b>'+fmt(p.price)+'</b>'+(n?'<span style="position:absolute;top:-6px;right:-4px;background:var(--cta);color:#000;border-radius:12px;padding:1px 7px;font-size:13px;font-weight:800">'+n+'</span>':'')+'</button>'}).join('')+'</div></div>';
+  return h.replace('<div class="card"><label>Description</label>',tiles+'<div class="card"><label>Description</label>');
+};
+window.tile=function(id){
+  var p=S.products.filter(function(x){return x.id===id})[0];if(!p)return;
+  var l=cart.filter(function(x){return x.pid===id})[0];
+  if(l){l.qty++;l.amount+=p.price}else cart.push({pid:id,qty:1,label:p.name,amount:p.price});
+  render();
+};
+
+/* --- 7. Catalogue par lien --- */
+function catLink(){
+  var ps=S.products.filter(function(p){return p.price>0&&p.qty>0}).slice(0,60).map(function(p){return [p.name,p.price]});
+  var o={s:S.shop||'',t:S.shopTel||'',a:S.addr||'',p:ps};
+  var b=btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+  return location.origin+location.pathname+'#cat='+encodeURIComponent(b);
+}
+XV.catlien=function(){
+  var n=S.products.filter(function(p){return p.price>0&&p.qty>0}).length;
+  return back('outils')+'<h1>Mon catalogue en lien</h1><p class="sub">Un lien à envoyer à vos clients : ils voient vos produits en stock et leurs prix, et vous commandent sur WhatsApp. Aucune installation pour eux.</p>'
+   +'<div class="card"><p class="m" style="margin-top:0">'+n+' produit(s) en stock avec un prix seront dans le catalogue. Le lien montre l’état du stock à l’instant où vous le créez : renvoyez-le après chaque changement.</p>'
+   +(S.shopTel?'':'<p class="m" style="color:#b3261e">Ajoutez d’abord votre téléphone dans « Ma boutique et logo », sinon les clients ne pourront pas vous écrire.</p>')
+   +'<button class="full" onclick="catShare()">📲 Envoyer le catalogue</button><button class="ghost full" onclick="catCopy()">Copier le lien</button></div>';
+};
+window.catShare=function(){var u=catLink(),t=(S.shop||'Ma boutique')+' : voici mes produits et mes prix.\n'+u;
+  if(navigator.share)navigator.share({text:t}).catch(function(){});else window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank')};
+window.catCopy=function(){try{navigator.clipboard.writeText(catLink()).then(function(){note('Lien copié.')},function(){note('Copie impossible.')})}catch(e){note('Copie impossible.')}};
+function catPage(o){
+  var tel=String(o.t||'').replace(/\D/g,'');if(tel.length===9)tel='237'+tel;
+  var h='<div style="font-family:Arial,sans-serif;max-width:520px;margin:0 auto;padding:16px;background:#f7f3e9;min-height:100vh;color:#0b1b3a"><div style="background:#0b1b3a;color:#f6efdc;border-radius:16px;padding:18px;text-align:center"><div style="font-size:24px;font-weight:800">'+esc(o.s||'Catalogue')+'</div>'+(o.a?'<div style="color:#e8c15a;margin-top:4px">'+esc(o.a)+'</div>':'')+'<div style="margin-top:6px;font-size:14px">Produits disponibles</div></div>';
+  (o.p||[]).forEach(function(x){
+    var m='Bonjour, je voudrais commander : '+x[0]+' ('+fmt(x[1])+')';
+    h+='<div style="background:#fff;border-radius:12px;padding:12px;margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px"><div><div style="font-weight:700">'+esc(x[0])+'</div><div style="color:#8a6410;font-weight:800">'+fmt(x[1])+'</div></div>'+(tel?'<a href="https://wa.me/'+tel+'?text='+encodeURIComponent(m)+'" style="background:#e8c15a;color:#000;text-decoration:none;font-weight:700;padding:10px 14px;border-radius:10px">Commander</a>':'')+'</div>';
+  });
+  if(!(o.p||[]).length)h+='<p style="text-align:center">Aucun produit pour le moment.</p>';
+  return h+'<p style="text-align:center;color:#6f7fa3;font-size:12px;margin-top:20px">Fait avec Mon Carnet Digital</p></div>';
+}
+var _out8=XV.outils;
+XV.outils=function(){var t=function(a,b,id){return '<div class="card"><div class="t">'+a+'</div><p class="m">'+b+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
+  return _out8()+t('Ce que je dois','Notez ce que vous devez à vos fournisseurs.','fourn')+t('Mon catalogue en lien','Envoyez vos produits et prix en un lien à vos clients.','catlien')};
+
+/* ouverture d'un catalogue reçu */
+try{var mh=/^#cat=(.+)$/.exec(location.hash);if(mh){
+  var co=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(mh[1])))));
+  render=function(){};save=function(){};
+  document.body.innerHTML=catPage(co);document.title=(co.s||'Catalogue');
+}}catch(e){}
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

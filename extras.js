@@ -1129,6 +1129,56 @@ var _wt4=weekTip;
 weekTip=function(){var t=_wt4();if(!t){var w=Math.floor(Date.now()/6048e5);t=TIPS4[w%TIPS4.length]}
   return t+(CLUB_URL?' <a href="'+esc(CLUB_URL)+'" target="_blank" rel="noopener">Plus d’astuces dans le Club</a>':'')};
 
+/* ================= VAGUE 5 : stock en statut ================= */
+var SS={};
+XV.stockstatut=function(){
+  var ps=S.products.filter(function(p){return p.qty>0});
+  var n=ps.filter(function(p){return SS[p.id]}).length;
+  var h=back('home')+'<h1>Mon stock en statut</h1><p class="sub">Cochez les produits à annoncer. L’application crée une affiche avec leurs prix, à publier sur votre statut WhatsApp.</p>';
+  if(!ps.length)return h+'<div class="card"><div class="empty">Aucun produit en stock. Ajoutez vos produits dans l’onglet Stock.</div></div>';
+  h+='<div class="card"><div style="display:flex;gap:8px;margin-bottom:6px"><button class="ghost small" onclick="ssAll(1)">Tout cocher</button><button class="ghost small" onclick="ssAll(0)">Tout décocher</button></div>'
+   +ps.map(function(p){return '<label class="item" style="display:flex;align-items:center;gap:10px;margin:0"><input type="checkbox" style="width:22px;height:22px;flex:none" '+(SS[p.id]?'checked ':'')+'onchange="ssTog(\''+p.id+'\',this.checked)"><div style="flex:1"><div class="t">'+esc(p.name)+'</div><div class="m">'+(p.price?fmt(p.price):'Prix non renseigné')+' – '+p.qty+' en stock</div></div></label>'}).join('')+'</div>';
+  h+='<button class="full" onclick="ssMake()">Créer l’affiche ('+n+' produit'+(n>1?'s':'')+')</button><div id="ss-prev" style="margin-top:12px"></div>';
+  return h;
+};
+window.ssTog=function(id,v){SS[id]=v;var b=document.querySelector('button.full[onclick="ssMake()"]');var n=Object.keys(SS).filter(function(k){return SS[k]&&S.products.some(function(p){return p.id===k&&p.qty>0})}).length;if(b)b.textContent='Créer l’affiche ('+n+' produit'+(n>1?'s':'')+')'};
+window.ssAll=function(v){S.products.forEach(function(p){if(p.qty>0)SS[p.id]=!!v});render()};
+function ssSel(){return S.products.filter(function(p){return p.qty>0&&SS[p.id]})}
+var ssCv=null,ssTx='';
+window.ssMake=function(){
+  var l=ssSel();if(!l.length){note('Cochez au moins un produit.');return}
+  var more=l.length>10;l=l.slice(0,10);
+  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
+  g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);g.fillStyle='#1b9e5a';g.fillRect(0,110,W,130);
+  g.textAlign='center';g.fillStyle='#fff';g.font='800 72px '+F;g.fillText('DISPONIBLE',W/2,200);
+  g.fillStyle='#f6efdc';g.font='700 56px '+F;g.fillText(clipTxt(g,S.shop||'Ma boutique',W-100),W/2,330);
+  g.fillStyle='#e8c15a';g.font='400 36px '+F;g.fillText('En stock aujourd’hui · '+dfr(today()),W/2,392);
+  var y=500,rh=Math.min(120,Math.floor(1150/l.length));
+  l.forEach(function(p,i){
+    g.fillStyle=i%2?'#12264d':'#0f2145';g.fillRect(50,y-rh+30,W-100,rh-8);
+    g.textAlign='left';g.fillStyle='#fff';g.font='700 46px '+F;
+    var pr=p.price?fmt(p.price):'',g2=g;g.textAlign='right';g.fillStyle='#e8c15a';g.font='800 46px '+F;g.fillText(pr,W-80,y+(rh>100?12:6));
+    var pw=pr?g.measureText(pr).width:0;
+    g.textAlign='left';g.fillStyle='#fff';g.font='700 46px '+F;g.fillText(clipTxt(g,p.name,W-200-pw-30),80,y+(rh>100?12:6));
+    y+=rh;
+  });
+  var fy=1740;g.textAlign='center';
+  var sub=[S.shopTel,S.addr].filter(Boolean).join(' · ');if(sub){g.fillStyle='#e8c15a';g.font='700 42px '+F;g.fillText(clipTxt(g,sub,W-100),W/2,fy)}
+  g.fillStyle='#f6efdc';g.font='400 36px '+F;g.fillText('Passez ou écrivez-moi !',W/2,fy+62);
+  g.fillStyle='#6f7fa3';g.font='400 26px '+F;g.fillText('Fait avec Mon Carnet Digital',W/2,H-30);
+  ssCv=cv;
+  ssTx='✅ DISPONIBLE chez '+(S.shop||'ma boutique')+'\n\n'+l.map(function(p){return '• '+p.name+(p.price?' : '+fmt(p.price):'')}).join('\n')+(more?'\n… et d’autres produits':'')+'\n\n'+(S.shopTel?'📞 '+S.shopTel+'\n':'')+(S.addr?'📍 '+S.addr+'\n':'')+'Passez ou écrivez-moi !';
+  var box=$('ss-prev');cv.style.cssText='width:60%;max-width:300px;border-radius:14px;display:block;margin:0 auto 12px';box.innerHTML='';box.appendChild(cv);
+  var w=document.createElement('div');
+  w.innerHTML=(more?'<p class="m" style="color:#b3261e">L’affiche montre les 10 premiers produits cochés. Faites une deuxième affiche pour les autres.</p>':'')+'<div class="card"><div class="t">Texte prêt à coller</div><p class="m" style="white-space:pre-line;color:var(--ink)">'+esc(ssTx)+'</p><button class="ghost full" onclick="ssCopy()">Copier le texte</button></div><button class="full" onclick="ssShare()">📲 Publier sur mon statut WhatsApp</button><p class="m">Dans la liste qui s’ouvre, choisissez WhatsApp puis « Mon statut ».</p>';
+  box.appendChild(w);
+};
+window.ssShare=function(){if(ssCv)shareCv(ssCv,'stock-statut.png',ssTx)};
+window.ssCopy=function(){try{navigator.clipboard.writeText(ssTx).then(function(){note('Texte copié.')},function(){note('Copie impossible.')})}catch(e){note('Copie impossible.')}};
+var _home6=vHome;
+vHome=function(){var h=_home6();if(role==='emp'||!S.products.some(function(p){return p.qty>0}))return h;
+  return h+'<div class="card"><div class="t">📣 Mon stock en statut</div><p class="m">Choisissez vos produits et publiez-les sur votre statut WhatsApp.</p><button class="full" style="margin-top:0" onclick="go(\'stockstatut\')">Publier mon stock</button></div>'};
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

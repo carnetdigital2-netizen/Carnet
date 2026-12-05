@@ -1110,6 +1110,25 @@ var _out9=XV.outils;
 XV.outils=function(){var t=function(a,b,id){return '<div class="card"><div class="t">'+a+'</div><p class="m">'+b+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
   return _out9()+t('Njangi (tontine)','Suivez les cotisations et le tour de chacun.','njangi')+t('Parrainer un commerçant','Gagnez 1 mois Pro gratuit par commerçant parrainé.','parrain')};
 
+/* ================= VAGUE 4 : Club + parrainage auto ================= */
+var CLUB_URL='';   // <- collez ici le lien d'invitation WhatsApp du Club (https://chat.whatsapp.com/...)
+try{var pq=/[?&]p=([A-Za-z0-9\-]{3,20})/.exec(location.search);
+  if(pq&&!S.ref&&String(pq[1]).toUpperCase()!==String(S.sid).toUpperCase()){S.ref=pq[1].toUpperCase();save()}}catch(e){}
+var _pm4=proMsg;
+proMsg=function(){var t=_pm4();return S.ref?t.replace('\nJ’ai envoyé','\nParrain : '+S.ref+'\nJ’ai envoyé'):t};
+parrMsg=function(){return 'Bonjour ! J’utilise « Mon Carnet Digital » pour noter mes ventes, mon stock et les dettes de mes clients sur mon téléphone. Essai gratuit de 14 jours :\n'+appUrl()+'?p='+(S.sid||'')+'\n(Le lien contient mon code parrain, tu n’as rien à écrire.)'};
+function clubCard(extra){return CLUB_URL?'<div class="card" style="border-color:var(--gold)"><div class="t">👥 Club des Commerçants</div><p class="m">Une astuce de gestion chaque semaine et l’entraide entre commerçants. Gratuit.</p><a class="btn" style="display:block" target="_blank" rel="noopener" href="'+esc(CLUB_URL)+'">Rejoindre le Club sur WhatsApp</a>'+(extra||'')+'</div>':''}
+var _more4=vMore;
+vMore=function(){var h=_more4();return h.replace('<div class="card"><div class="t">Attestation d’activité</div>',clubCard()+'<div class="card"><div class="t">Attestation d’activité</div>')};
+var _home5=vHome;
+vHome=function(){var h=_home5();
+  if(role==='emp'||!CLUB_URL||S.clubSeen||S.sales.length<1)return h;
+  return h+clubCard('<button class="ghost full" onclick="S.clubSeen=1;save();render()">Plus tard</button>')};
+var TIPS4=['💡 Votre vrai bénéfice = ventes − prix d’achat − dépenses. Notez le prix d’achat de vos 5 produits les plus vendus.','💡 Fixez un plafond de crédit pour chaque client et demandez toujours une date de paiement promise.','💡 Recommandez avant la rupture : regardez chaque semaine les produits que vous vendez le plus.','💡 Annoncez vos nouveaux produits et vos prix sur votre statut WhatsApp avec l’affiche de l’application.'];
+var _wt4=weekTip;
+weekTip=function(){var t=_wt4();if(!t){var w=Math.floor(Date.now()/6048e5);t=TIPS4[w%TIPS4.length]}
+  return t+(CLUB_URL?' <a href="'+esc(CLUB_URL)+'" target="_blank" rel="noopener">Plus d’astuces dans le Club</a>':'')};
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

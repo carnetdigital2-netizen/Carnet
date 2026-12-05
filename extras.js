@@ -75,7 +75,7 @@ function vOnb(){
     h+='<div class="card"><div class="t">C’est prêt ✅</div><p class="m">Enregistrez maintenant votre première vente. Le stock et les dettes se mettent à jour tout seuls.</p><button class="full" onclick="obFinish()">Ajouter ma première vente</button></div>';
   }
   if(OB.step<3)h+='<button class="ghost full" onclick="obSkip()">Passer, je ferai plus tard</button>';
-  h+='<button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button><button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>';
+  h+='<button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button><button class="ghost full" onclick="go(\'reprise\')">📒 Reprendre mon cahier papier</button><button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>';
   return h;
 }
 
@@ -126,7 +126,7 @@ function weekTip(){
 vHome=function(){
   if(!S.onb&&(OB.on||needOnb())){OB.on=true;return vOnb()}
   var h=_home(),top='',tail='';
-  if(!S.sales.length&&role!=='emp')top+='<div class="card" style="border-color:var(--gold)"><div class="t">Commencez ici</div><p class="m">Notez votre première vente en 10 secondes.</p><button class="full" style="margin-top:0" onclick="go(\'sales\')">Ajouter ma première vente</button>'+'<button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button>'+((!S.products.length&&!S.clients.length)?'<button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>':'')+'</div>';
+  if(!S.sales.length&&role!=='emp')top+='<div class="card" style="border-color:var(--gold)"><div class="t">Commencez ici</div><p class="m">Notez votre première vente en 10 secondes.</p><button class="full" style="margin-top:0" onclick="go(\'sales\')">Ajouter ma première vente</button>'+'<button class="ghost full" onclick="go(\'reprise\')">📒 Reprendre mon cahier papier</button><button class="ghost full" onclick="go(\'tuto\')">▶ Voir comment ça marche (35 s)</button>'+((!S.products.length&&!S.clients.length)?'<button class="ghost full" onclick="startDemo()">Voir un exemple rempli</button>':'')+'</div>';
   top+=bkCard();
   var tip=weekTip();if(tip&&role!=='emp')top+='<div class="card"><div class="t">Conseil de la semaine</div><p class="m" style="margin:4px 0 0">'+tip+'</p></div>';
   var nd=S.clients.filter(function(c){return c.balance>0}).length;
@@ -767,12 +767,54 @@ var _lb=langBtn;
 langBtn=function(){var h=_lb();if(regGet().length>1)h=h.replace('<div class="topbar">','<div class="topbar"><button class="ghost small" style="margin-right:auto" onclick="go(\'boutiques\')">🏬 '+esc(S.shop||'Boutique')+'</button>');return h};
 try{var _ac=curShop();if(_ac!=='main'&&regGet().some(function(x){return x.id===_ac}))loadShop(_ac,carryOf())}catch(e){}
 
+
+/* ---------- reprendre le cahier papier ---------- */
+function rpNum(t){return parseInt(String(t||'').replace(/[^\d]/g,''),10)||0}
+function rpDebts(txt){var rows=[],bad=[];String(txt||'').split(/\n/).forEach(function(l0){var l=l0.trim();if(!l)return;
+  var due='',dm=/(\d{1,2})[\/\-](\d{1,2})(?:[\/\-](\d{2,4}))?/.exec(l);
+  if(dm){var dd=+dm[1],mo=+dm[2],yy=dm[3]?+dm[3]:new Date().getFullYear();if(yy<100)yy+=2000;if(dd>=1&&dd<=31&&mo>=1&&mo<=12){due=yy+'-'+('0'+mo).slice(-2)+'-'+('0'+dd).slice(-2);l=l.replace(dm[0],' ')}}
+  var ph='',pm=/(?:\+?237[\s.]?)?(6(?:[\s.]?\d){8})(?!\d)/.exec(l);
+  if(pm){ph=pm[1].replace(/\D/g,'');l=l.replace(pm[0],' ')}
+  var amt=0,nm=/\d{1,3}(?:[ .]\d{3})+|\d+/.exec(l);if(nm)amt=rpNum(nm[0]);
+  var name=(nm?l.slice(0,nm.index):l).replace(/[-:;,|]+/g,' ').replace(/\s+/g,' ').trim();
+  if(name&&amt>=50)rows.push({name:name,amt:amt,ph:ph,due:due});else bad.push(l0.trim())});
+  return {rows:rows,bad:bad}}
+function rpProds(txt){var rows=[],bad=[];String(txt||'').split(/\n/).forEach(function(l0){var l=l0.trim();if(!l)return;var name='',n=[],m;
+  if(/[;,\t|]/.test(l)){var p=l.split(/[;,\t|]/).map(function(x){return x.trim()});name=p[0];n=p.slice(1).map(rpNum)}
+  else if((m=/^(.+?)\s+(\d+)\s+(\d+)(?:\s+(\d+))?$/.exec(l))){name=m[1];n=[+m[2],+m[3],m[4]?+m[4]:0]}
+  if(name&&n[0]>0)rows.push({name:name,price:n[0],qty:n[1]||0,cost:n[2]||0});else bad.push(l0.trim())});
+  return {rows:rows,bad:bad}}
+XV.reprise=function(){
+  return back('outils')+'<h1>Reprendre mon cahier</h1><p class="sub">Recopiez ce qui est écrit dans votre cahier papier. Une ligne par client ou par produit. Comptez 5 minutes.</p>'
+  +'<div class="card"><div class="t">1. Les clients qui vous doivent</div><p class="m">Le nom et le montant, puis si vous voulez le numéro WhatsApp et la date promise.<br>Exemple : <b>Tante Rose 25000 677000001 12/12</b></p><textarea id="rp-d" rows="6" placeholder="Tante Rose 25000&#10;Maman Josiane 12500 677000002&#10;Papa Eric 8000 15/12" oninput="repView()"></textarea><div id="rp-dv" class="m"></div></div>'
+  +'<div class="card"><div class="t">2. Les produits en stock</div><p class="m">Le nom, le prix de vente, la quantité et si possible le prix d’achat, séparés par des virgules.<br>Exemple : <b>Riz 25kg, 18000, 12, 15500</b></p><textarea id="rp-p" rows="6" placeholder="Riz 25kg, 18000, 12, 15500&#10;Huile 1L, 1500, 20, 1200" oninput="repView()"></textarea><div id="rp-pv" class="m"></div></div>'
+  +'<button class="full" onclick="repGo()">Ajouter à mon carnet</button><p class="m">Seuls les soldes et le stock d’aujourd’hui sont repris, pour repartir proprement. Vos anciennes ventes ne sont pas recopiées. Vous pouvez remplir une seule des deux cases.</p>';
+};
+window.repView=function(){
+  var d=rpDebts($('rp-d').value),p=rpProds($('rp-p').value),tot=d.rows.reduce(function(a,r){return a+r.amt},0);
+  var sh=function(a){return a.length?'<br>⚠️ Ligne(s) non comprise(s) : '+a.slice(0,3).map(esc).join(' · ')+(a.length>3?'…':''):''};
+  $('rp-dv').innerHTML=d.rows.length?'✅ '+d.rows.length+' client(s), '+fmt(tot)+' à récupérer'+d.rows.slice(0,4).map(function(r){return '<br>• '+esc(r.name)+' : '+fmt(r.amt)+(r.ph?' · '+esc(r.ph):'')+(r.due?' · promis le '+dfr(r.due):'')}).join('')+(d.rows.length>4?'<br>…':'')+sh(d.bad):sh(d.bad);
+  $('rp-pv').innerHTML=p.rows.length?'✅ '+p.rows.length+' produit(s)'+p.rows.slice(0,4).map(function(r){return '<br>• '+esc(r.name)+' : '+fmt(r.price)+', '+r.qty+' en stock'}).join('')+(p.rows.length>4?'<br>…':'')+sh(p.bad):sh(p.bad);
+};
+window.repGo=function(){
+  var d=rpDebts($('rp-d').value),p=rpProds($('rp-p').value);
+  if(!d.rows.length&&!p.rows.length){note('Rien à ajouter. Recopiez au moins une ligne.');return}
+  var nc=0,np=0,skip=0,t=today();
+  d.rows.forEach(function(r){var c=S.clients.filter(function(x){return String(x.name).toLowerCase()===r.name.toLowerCase()})[0];
+    if(c){c.balance=(c.balance||0)+r.amt;c.history=c.history||[];c.history.push({d:t,t:'dette',a:r.amt,n:'Repris du cahier'});if(r.ph&&!c.phone)c.phone=r.ph;if(r.due)c.due=r.due}
+    else{S.clients.push({id:uid(),name:r.name,phone:r.ph,balance:r.amt,due:r.due||undefined,history:[{d:t,t:'dette',a:r.amt,n:'Repris du cahier'}]})}nc++});
+  p.rows.forEach(function(r){if(S.products.some(function(x){return String(x.name).toLowerCase()===r.name.toLowerCase()})){skip++;return}
+    S.products.push({id:uid(),name:r.name,qty:r.qty,min:2,price:r.price,cost:r.cost});np++});
+  save();go('home');note(nc+' client(s) et '+np+' produit(s) ajoutés'+(skip?' ('+skip+' produit(s) déjà présents ignorés)':'')+'.');
+};
+
 /* hub : cartes supplémentaires */
 var _outils2=XV.outils;
 XV.outils=function(){
   var h=_outils2(),tool=function(t,d,id){return '<div class="card"><div class="t">'+t+'</div><p class="m">'+d+'</p><button class="full navy" style="margin-top:0" onclick="go(\''+id+'\')">Ouvrir</button></div>'};
   return h+tool('Ma boutique et logo','Nom, téléphone, adresse et logo sur vos reçus en image.','maboutique')
    +tool('Fidélité clients','Des points pour vos meilleurs clients, avec une récompense.','fidelite')
+   +tool('Reprendre mon cahier','Recopiez les dettes et le stock de votre cahier papier.','reprise')
    +tool('Mes boutiques <span class="tag">Pro</span>','Gérez plusieurs boutiques dans la même application.','boutiques');
 };
 

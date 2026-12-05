@@ -818,6 +818,158 @@ XV.outils=function(){
    +tool('Mes boutiques <span class="tag">Pro</span>','Gérez plusieurs boutiques dans la même application.','boutiques');
 };
 
+/* ================= VAGUE 1 ================= */
+/* --- 1. Alerte crédit + plafond par client --- */
+var _addSale1=addSale;
+addSale=function(){
+  var c=S.clients.filter(function(x){return x.id===$('sc').value})[0];
+  if(c){
+    var l=curLine(),tot=cartTotal()+(l?l.amount:0),msg='';
+    if(late(c))msg=c.name+' a déjà un retard de paiement ('+fmt(c.balance)+' dus).';
+    else if(c.cap>0&&c.balance+tot>c.cap)msg=c.name+' dépasserait son plafond de crédit ('+fmt(c.cap)+') : '+fmt(c.balance+tot)+'.';
+    if(msg&&armed!=='credit'){ask('credit','⚠️ '+msg,function(){});return}
+    if(armed==='credit')armed=null;
+  }
+  return _addSale1();
+};
+var _debts1=vDebts;
+vDebts=function(){
+  var h=_debts1();
+  return h.replace(/onchange="setDue\('([^']+)',this\.value\)" style="margin-bottom:8px">/g,function(m,id){
+    var c=S.clients.filter(function(x){return x.id===id})[0]||{};
+    return m+'<label>Plafond de crédit (FCFA, facultatif)</label><input type="number" inputmode="numeric" min="0" placeholder="Ex. 20000" value="'+(c.cap||'')+'" onchange="setCap(\''+id+'\',this.value)" style="margin-bottom:8px">';
+  });
+};
+window.setCap=function(id,v){S.clients.forEach(function(c){if(c.id===id)c.cap=parseFloat(v)||0});save();note(parseFloat(v)>0?'Plafond enregistré.':'Plafond retiré.')};
+
+/* --- 3. Jours de stock restants --- */
+function stockDays(p){
+  var t=today(),from=addDays(t,-14),n=0;
+  S.sales.forEach(function(s){if(s.pid===p.id&&s.date>=from&&s.date<=t)n+=(s.qty||1)});
+  if(n<=0)return null;
+  var rate=n/14;return {rate:rate,days:Math.floor(p.qty/rate)};
+}
+function lowDays(){
+  return S.products.map(function(p){var d=stockDays(p);return d?{p:p,d:d.days,r:d.rate}:null}).filter(function(x){return x&&x.p.qty>0&&x.d<=10}).sort(function(a,b){return a.d-b.d});
+}
+var _home3=vHome;
+vHome=function(){
+  var h=_home3();if(role==='emp')return h;
+  var l=lowDays().slice(0,3);if(!l.length)return h;
+  return h+'<div class="card"><div class="t">⏳ Bientôt en rupture</div>'+l.map(function(x){return '<div class="item"><div class="t">'+esc(x.p.name)+'</div><div class="m"><b>'+(x.d<=0?'moins d’un jour':x.d+' jour'+(x.d>1?'s':''))+'</b> de stock ('+x.p.qty+' restant)</div></div>'}).join('')+'</div>';
+};
+var _stock1=vStock;
+vStock=function(){
+  var h=_stock1();if(role==='emp')return h;
+  var rows=S.products.map(function(p){var d=stockDays(p);return d&&p.qty>0?'<div class="item"><div class="t">'+esc(p.name)+'</div><div class="m">'+(d.days<=0?'moins d’un jour':'≈ '+d.days+' jour'+(d.days>1?'s':''))+'</div></div>':''}).join('');
+  return h+(rows?'<h2>Jours de stock restants</h2><div class="card"><p class="m" style="margin-top:0">Estimation d’après vos ventes des 14 derniers jours.</p>'+rows+'</div>':'')
+   +'<button class="full" onclick="go(\'affiche\')">📣 Annoncer un produit sur WhatsApp</button>';
+};
+
+/* --- partage d'image commun --- */
+function shareCv(cv,name,text){
+  cv.toBlob(function(b){
+    if(!b){note('Création de l’image impossible.');return}
+    var f=null;try{f=new File([b],name,{type:'image/png'})}catch(e){}
+    if(f&&navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f],text:text||''}).catch(function(){})}
+    else{try{var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);note('Image enregistrée. Publiez-la depuis votre galerie.')}catch(e){note('Enregistrement impossible ici.')}}
+  },'image/png');
+}
+function wrapTxt(g,t,w,max){var ws=String(t).split(/\s+/),lines=[],cur='';
+  ws.forEach(function(x){var tt=cur?cur+' '+x:x;if(g.measureText(tt).width>w&&cur){lines.push(cur);cur=x}else cur=tt});
+  if(cur)lines.push(cur);
+  if(lines.length>max){lines=lines.slice(0,max);lines[max-1]=clipTxt(g,lines[max-1]+'…',w)}
+  return lines}
+
+/* --- 5. Bilan de la semaine en image --- */
+function weekStats(){
+  var t=today(),days=[],i;for(i=6;i>=0;i--)days.push(addDays(t,-i));
+  var v=days.map(function(d){return dayTotal(d)}),tot=v.reduce(function(a,b){return a+b},0),pm={};
+  S.sales.forEach(function(s){if(s.date>=days[0]&&s.date<=t){var k=s.label||'Vente';pm[k]=(pm[k]||0)+s.amount}});
+  var top=Object.keys(pm).sort(function(a,b){return pm[b]-pm[a]})[0]||'';
+  var owed=S.clients.reduce(function(a,c){return a+(c.balance>0?c.balance:0)},0);
+  return {days:days,v:v,tot:tot,top:top,owed:owed,n:S.sales.filter(function(s){return s.date>=days[0]}).length};
+}
+window.bilanImage=function(){
+  var w=weekStats(),W=1080,H=1350,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
+  g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);
+  g.fillStyle='#e8c15a';g.fillRect(0,0,W,14);
+  g.textAlign='center';g.fillStyle='#f6efdc';g.font='700 56px '+F;g.fillText(clipTxt(g,S.shop||'Ma boutique',W-120),W/2,130);
+  g.fillStyle='#e8c15a';g.font='400 34px '+F;g.fillText('Ma semaine : '+dfr(w.days[0])+' au '+dfr(w.days[6]),W/2,184);
+  g.fillStyle='#ffffff';g.font='800 120px '+F;g.fillText(fmt(w.tot),W/2,380);
+  g.fillStyle='#9aa8c7';g.font='400 34px '+F;g.fillText('de ventes sur 7 jours ('+w.n+' vente'+(w.n>1?'s':'')+')',W/2,432);
+  var mx=Math.max.apply(null,w.v.concat([1])),pk=w.v.indexOf(Math.max.apply(null,w.v)),nm=['Dim','Lun','Mar','Mer','Jeu','Ven','Sam'];
+  w.v.forEach(function(x,k){var bw=100,gap=36,x0=(W-(7*bw+6*gap))/2+k*(bw+gap),h=Math.round(x/mx*300),y=760-h;
+    g.fillStyle=(k===pk&&x>0)?'#e8c15a':'#3a4d7a';g.beginPath();g.roundRect?g.roundRect(x0,y,bw,Math.max(h,6),14):g.rect(x0,y,bw,Math.max(h,6));g.fill();
+    g.fillStyle='#9aa8c7';g.font='400 28px '+F;g.fillText(nm[new Date(w.days[k]+'T12:00:00').getDay()],x0+bw/2,806)});
+  var y=910;g.textAlign='left';
+  function row(a,b,col){g.fillStyle='#9aa8c7';g.font='400 34px '+F;g.fillText(a,90,y);g.textAlign='right';g.fillStyle=col||'#fff';g.font='700 38px '+F;g.fillText(clipTxt(g,b,560),W-90,y);g.textAlign='left';y+=78}
+  if(w.top)row('Produit n°1',w.top,'#e8c15a');
+  if(w.owed>0)row('Clients qui me doivent',fmt(w.owed),'#ff8a80');
+  g.fillStyle='#9aa8c7';g.textAlign='center';g.font='400 28px '+F;g.fillText('Fait avec Mon Carnet Digital',W/2,H-60);
+  shareCv(cv,'bilan-semaine.png',(S.shop||'Ma boutique')+' : mon bilan de la semaine');
+};
+var _sem1=XV.semaine;
+XV.semaine=function(){var h=_sem1();return isPro()?h+'<button class="ghost full" onclick="bilanImage()">🖼 Envoyer en image</button>':h};
+
+/* --- 9. Affiche WhatsApp (statut) --- */
+var KINDS={nouveau:{l:'NOUVEAU',e:'🆕',c:'#1b9e5a',t:'Nouvel arrivage'},promo:{l:'PROMO',e:'🔥',c:'#d93025',t:'Prix réduit'},dernier:{l:'DERNIÈRES PIÈCES',e:'⚠️',c:'#e8710a',t:'Dernières pièces'},destock:{l:'DÉSTOCKAGE',e:'💥',c:'#8e24aa',t:'Déstockage'},stock:{l:'EN STOCK',e:'✅',c:'#1a73e8',t:'Disponible'}};
+var PO={pid:'',kind:'nouveau',old:'',price:'',note:''};
+XV.affiche=function(){
+  var po='<option value="">Choisir un produit</option>'+S.products.map(function(p){return '<option value="'+p.id+'"'+(p.id===PO.pid?' selected':'')+'>'+esc(p.name)+'</option>'}).join('');
+  var ko=Object.keys(KINDS).map(function(k){return '<option value="'+k+'"'+(k===PO.kind?' selected':'')+'>'+KINDS[k].e+' '+KINDS[k].l+'</option>'}).join('');
+  return back('stock')+'<h1>Affiche pour mon statut</h1><p class="sub">Créez une affiche et un texte prêts à publier. Dans WhatsApp, choisissez « Mon statut ».</p>'
+   +'<div class="card"><label style="margin-top:0">Produit</label><select onchange="poSet(\'pid\',this.value)">'+po+'</select>'
+   +'<label>Type d’annonce</label><select onchange="poSet(\'kind\',this.value)">'+ko+'</select>'
+   +'<div class="row"><div><label>Ancien prix</label><input type="number" inputmode="numeric" min="0" value="'+esc(PO.old)+'" oninput="PO.old=this.value" placeholder="Facultatif"></div><div><label>Prix annoncé</label><input id="po-p" type="number" inputmode="numeric" min="0" value="'+esc(PO.price)+'" oninput="PO.price=this.value"></div></div>'
+   +'<label>Petit message (facultatif)</label><input value="'+esc(PO.note)+'" oninput="PO.note=this.value" placeholder="Ex. Valable jusqu’à samedi">'
+   +'<button class="full" onclick="poMake()">Créer l’affiche</button></div><div id="po-prev"></div>';
+};
+window.PO=PO;
+window.poSet=function(k,v){PO[k]=v;if(k==='pid'){var p=S.products.filter(function(x){return x.id===v})[0];if(p){PO.price=p.price||'';PO.old='';render()}}};
+function poData(){
+  var p=S.products.filter(function(x){return x.id===PO.pid})[0];if(!p){note('Choisissez un produit.');return null}
+  var pr=parseFloat(PO.price)||p.price||0,old=parseFloat(PO.old)||0,k=KINDS[PO.kind];
+  var pct=old>pr&&pr>0?Math.round((old-pr)/old*100):0;
+  var tx=k.e+' '+k.t.toUpperCase()+' chez '+(S.shop||'ma boutique')+' !\n\n'+p.name+(pr?' : '+fmt(pr):'')+(pct?'\n(avant '+fmt(old)+', -'+pct+'%)':'')+(PO.note?'\n'+PO.note:'')+(PO.kind==='dernier'?'\nIl n’en reste que '+p.qty+'.':'')+'\n\n'+(S.shopTel?'📞 '+S.shopTel+'\n':'')+(S.addr?'📍 '+S.addr+'\n':'')+'Passez ou écrivez-moi !';
+  return {p:p,pr:pr,old:old,pct:pct,k:k,tx:tx};
+}
+function drawPoster(d,cb){
+  var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
+  function fin(img){
+    g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);
+    g.fillStyle=d.k.c;g.fillRect(0,110,W,130);g.fillStyle='#fff';g.textAlign='center';g.font='800 72px '+F;g.fillText(d.k.l,W/2,200);
+    g.fillStyle='#f6efdc';g.font='700 48px '+F;g.fillText(clipTxt(g,S.shop||'Ma boutique',W-100),W/2,320);
+    var x=90,y=380,s=900;g.save();g.beginPath();g.roundRect?g.roundRect(x,y,s,s,40):g.rect(x,y,s,s);g.clip();g.fillStyle='#fff';g.fillRect(x,y,s,s);
+    if(img){var r=Math.max(s/img.width,s/img.height),w=img.width*r,h=img.height*r;g.drawImage(img,x+s/2-w/2,y+s/2-h/2,w,h)}
+    else{g.fillStyle='#e8c15a';g.font='800 360px '+F;g.fillText((d.p.name||'?').charAt(0).toUpperCase(),x+s/2,y+s/2+120)}
+    g.restore();
+    if(d.pct){g.fillStyle='#d93025';g.beginPath();g.arc(860,430,110,0,Math.PI*2);g.fill();g.fillStyle='#fff';g.font='800 80px '+F;g.fillText('-'+d.pct+'%',860,460)}
+    g.fillStyle='#fff';g.font='800 80px '+F;var ls=wrapTxt(g,d.p.name,W-140,2),yy=1370;ls.forEach(function(t){g.fillText(t,W/2,yy);yy+=90});
+    if(d.pr){g.fillStyle='#e8c15a';g.font='800 130px '+F;g.fillText(fmt(d.pr),W/2,yy+70);
+      if(d.old>d.pr){g.fillStyle='#9aa8c7';g.font='400 54px '+F;var t=fmt(d.old),tw=g.measureText(t).width,oy=yy+140;g.fillText(t,W/2,oy);g.fillRect(W/2-tw/2,oy-18,tw,5)}}
+    var fy=1760;if(PO.note){g.fillStyle='#f6efdc';g.font='700 44px '+F;g.fillText(clipTxt(g,PO.note,W-120),W/2,fy);fy+=62}
+    var sub=[S.shopTel,S.addr].filter(Boolean).join(' · ');if(sub){g.fillStyle='#e8c15a';g.font='400 40px '+F;g.fillText(clipTxt(g,sub,W-100),W/2,fy)}
+    g.fillStyle='#6f7fa3';g.font='400 26px '+F;g.fillText('Fait avec Mon Carnet Digital',W/2,H-30);
+    cb(cv);
+  }
+  if(d.p.pic){var im=new Image();im.onload=function(){fin(im)};im.onerror=function(){fin(null)};im.src=d.p.pic}else fin(null);
+}
+var poCv=null,poTx='';
+window.poMake=function(){
+  var d=poData();if(!d)return;
+  drawPoster(d,function(cv){poCv=cv;poTx=d.tx;
+    var box=$('po-prev');cv.style.cssText='width:60%;max-width:300px;border-radius:14px;display:block;margin:0 auto 12px';
+    box.innerHTML='';box.appendChild(cv);
+    var wrap=document.createElement('div');wrap.innerHTML='<div class="card"><div class="t">Texte prêt à coller</div><p class="m" style="white-space:pre-line;color:var(--ink)">'+esc(d.tx)+'</p><button class="ghost full" onclick="poCopy()">Copier le texte</button></div><button class="full" onclick="poShare()">📲 Publier sur mon statut WhatsApp</button><p class="m">Dans la liste qui s’ouvre, choisissez WhatsApp puis « Mon statut ».</p>';
+    box.appendChild(wrap);
+  });
+};
+window.poShare=function(){if(poCv)shareCv(poCv,'affiche-statut.png',poTx)};
+window.poCopy=function(){try{navigator.clipboard.writeText(poTx).then(function(){note('Texte copié.')},function(){note('Copie impossible.')})}catch(e){note('Copie impossible.')}};
+var _out3=XV.outils;
+XV.outils=function(){return _out3()+'<div class="card"><div class="t">Affiche pour mon statut WhatsApp</div><p class="m">Annoncez un nouveau produit, une promo ou un déstockage à vos proches.</p><button class="full navy" style="margin-top:0" onclick="go(\'affiche\')">Ouvrir</button></div>'};
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

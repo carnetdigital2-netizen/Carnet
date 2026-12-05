@@ -1153,9 +1153,9 @@ window.ssMake=function(){
     var W=1080,H=1920,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d'),F='Arial,Helvetica,sans-serif';
     g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
     g.fillStyle='#0b1b3a';g.fillRect(0,0,W,H);g.fillStyle='#1b9e5a';g.fillRect(0,100,W,120);
-    g.textAlign='center';g.fillStyle='#fff';g.font='800 68px '+F;g.fillText('DISPONIBLE',W/2,184);
+    g.textAlign='center';g.fillStyle='#fff';g.font='800 68px '+F;g.fillText(T('DISPONIBLE'),W/2,184);
     g.fillStyle='#f6efdc';g.font='700 54px '+F;g.fillText(clipTxt(g,S.shop||'Ma boutique',W-100),W/2,300);
-    g.fillStyle='#e8c15a';g.font='400 34px '+F;g.fillText('En stock aujourd’hui · '+dfr(today()),W/2,356);
+    g.fillStyle='#e8c15a';g.font='400 34px '+F;g.fillText(T('En stock aujourd’hui · ')+dfr(today()),W/2,356);
     var n=l.length,cols=n===1?1:2,rows=Math.ceil(n/cols),top=400,avail=1250,gap=26,mx=50;
     var cw=Math.floor((W-2*mx-gap*(cols-1))/cols),ch=Math.min(n===1?900:600,Math.floor((avail-gap*(rows-1))/rows));
     var tz=n<=4?120:100,ph=ch-tz;
@@ -1173,7 +1173,7 @@ window.ssMake=function(){
     });
     var fy=1730;g.textAlign='center';
     var sub=[S.shopTel,S.addr].filter(Boolean).join(' · ');if(sub){g.fillStyle='#e8c15a';g.font='700 42px '+F;g.fillText(clipTxt(g,sub,W-100),W/2,fy)}
-    g.fillStyle='#f6efdc';g.font='400 36px '+F;g.fillText('Passez ou écrivez-moi !',W/2,fy+62);
+    g.fillStyle='#f6efdc';g.font='400 36px '+F;g.fillText(T('Passez ou écrivez-moi !'),W/2,fy+62);
     g.fillStyle='#6f7fa3';g.font='400 26px '+F;g.fillText('Fait avec Mon Carnet Digital',W/2,H-30);
     ssCv=cv;
     ssTx='✅ DISPONIBLE chez '+(S.shop||'ma boutique')+'\n\n'+l.map(function(p){return '• '+p.name+(p.price?' : '+fmt(p.price):'')}).join('\n')+(more?'\n… et d’autres produits':'')+'\n\n'+(S.shopTel?'📞 '+S.shopTel+'\n':'')+(S.addr?'📍 '+S.addr+'\n':'')+'Passez ou écrivez-moi !';
@@ -1188,6 +1188,70 @@ window.ssCopy=function(){try{navigator.clipboard.writeText(ssTx).then(function()
 var _home6=vHome;
 vHome=function(){var h=_home6();if(role==='emp'||!S.products.some(function(p){return p.qty>0}))return h;
   return h+'<div class="card"><div class="t">📣 Mon stock en statut</div><p class="m">Choisissez vos produits et publiez-les sur votre statut WhatsApp.</p><button class="full" style="margin-top:0" onclick="go(\'stockstatut\')">Publier mon stock</button></div>'};
+
+/* ================= VAGUE 6 : traduction anglaise des nouveaux écrans ================= */
+(function(){
+var E=[
+'Conseil de la semaine::Tip of the week','Plus d’astuces dans le Club::More tips in the Club','Relancer::Chase up','🧰 Outils malins::🧰 Smart tools','Nouvelle vente::New sale',
+'⏳ Bientôt en rupture::⏳ Running out soon','📤 Ce que je dois::📤 What I owe','👥 Club des Commerçants::👥 Merchants Club',
+'Une astuce de gestion chaque semaine et l’entraide entre commerçants. Gratuit.::A management tip every week and mutual help between merchants. Free.',
+'Rejoindre le Club sur WhatsApp::Join the Club on WhatsApp','Plus tard::Later','📣 Mon stock en statut::📣 My stock on status',
+'Choisissez vos produits et publiez-les sur votre statut WhatsApp.::Choose your products and post them on your WhatsApp status.','Publier mon stock::Post my stock',
+'🎤 Dicter la vente::🎤 Dictate the sale','Client fidèle (points, facultatif)::Loyal customer (points, optional)','Aucun::None','moins d’un jour::less than a day',
+'Jours de stock restants::Days of stock left','Estimation d’après vos ventes des 14 derniers jours.::Estimate based on your sales over the last 14 days.','📣 Annoncer un produit sur WhatsApp::📣 Announce a product on WhatsApp',
+'📲 Relancer le retard::📲 Chase overdue','Plafond de crédit (FCFA, facultatif)::Credit limit (FCFA, optional)','📲 Rappel WhatsApp::📲 WhatsApp reminder','Ex. 20000::e.g. 20000',
+'Sauvegarde cloud::Cloud backup','Gardez vos données en sécurité même si vous changez de téléphone.::Keep your data safe even if you change phones.',
+'Envoyer ma sauvegarde::Send my backup','Copier le texte::Copy the text','Installer sur le téléphone::Install on the phone','Android ::Android ',
+'dans Chrome, appuyez sur ⋮ puis « Installer l’application » ou « Ajouter à l’écran d’accueil ».::in Chrome, tap ⋮ then “Install app” or “Add to home screen”.',
+'dans Safari, appuyez sur Partager puis « Sur l’écran d’accueil ».::in Safari, tap Share then “Add to Home Screen”.',
+'Aide et informations::Help and information','▶ Voir la vidéo (35 s)::▶ Watch the video (35 s)','💬 Contacter le support WhatsApp::💬 Contact WhatsApp support','Conditions::Terms','Confidentialité::Privacy','← Retour::← Back',
+'Outils malins::Smart tools','Pour mieux gérer la boutique chaque jour.::To manage your shop better every day.','Objectif de vente du jour::Daily sales goal',
+'Une barre de progression s’affiche sur l’accueil. Laissez vide pour la retirer.::A progress bar shows on the home screen. Leave empty to remove it.','Objectif (FCFA)::Goal (FCFA)','Enregistrer l’objectif::Save goal',
+'Caisse du soir::Evening cash count','Comptez l’argent en caisse et voyez tout de suite s’il manque ou s’il y a trop.::Count the cash and see right away if some is missing or in excess.',
+'Commander au fournisseur::Order from the supplier','L’app calcule ce qu’il faut recommander d’après vos ventes, puis prépare le message WhatsApp.::The app works out what to reorder from your sales, then prepares the WhatsApp message.',
+'Catalogue de prix::Price list','Envoyez votre liste de prix du jour à vos clients sur WhatsApp.::Send your price list of the day to your customers on WhatsApp.','Prix::Prices',
+'Augmentez tous vos prix de 5 % en un clic, ou trouvez le bon prix de vente.::Raise all your prices by 5 % in one click, or find the right selling price.','Inventaire rapide::Quick inventory',
+'Comptez vos produits et découvrez ce qui a disparu.::Count your products and find out what has gone missing.','Résumé de la semaine::Weekly summary','Le bilan de vos 7 derniers jours sur WhatsApp.::Your last 7 days report on WhatsApp.',
+'Sauvegarde en fichier::File backup','Gardez une copie de vos données et restaurez-la si besoin.::Keep a copy of your data and restore it if needed.','Ma boutique et logo::My shop and logo',
+'Nom, téléphone, adresse et logo sur vos reçus en image.::Name, phone, address and logo on your image receipts.','Fidélité clients::Customer loyalty','Des points pour vos meilleurs clients, avec une récompense.::Points for your best customers, with a reward.',
+'Reprendre mon cahier::Import my notebook','Recopiez les dettes et le stock de votre cahier papier.::Copy the debts and stock from your paper notebook.','Mes boutiques::My shops','Gérez plusieurs boutiques dans la même application.::Manage several shops in the same app.',
+'Affiche pour mon statut WhatsApp::Poster for my WhatsApp status','Annoncez un nouveau produit, une promo ou un déstockage à vos proches.::Announce a new product, a promo or a clearance to your contacts.',
+'Ce que je dois::What I owe','Notez ce que vous devez à vos fournisseurs.::Note what you owe your suppliers.','Mon catalogue en lien::My catalogue link','Envoyez vos produits et prix en un lien à vos clients.::Send your products and prices to your customers as a link.',
+'Njangi (tontine)::Njangi (tontine)','Suivez les cotisations et le tour de chacun.::Track contributions and everyone’s turn.','Parrainer un commerçant::Refer a merchant','Gagnez 1 mois Pro gratuit par commerçant parrainé.::Earn 1 free Pro month per merchant referred.',
+'Ex. 50000::e.g. 50000','Les 7 derniers jours, prêt à envoyer.::The last 7 days, ready to send.','Envoyer sur WhatsApp::Send on WhatsApp','🖼 Envoyer en image::🖼 Send as image',
+'Affiche pour mon statut::Poster for my status','Créez une affiche et un texte prêts à publier. Dans WhatsApp, choisissez « Mon statut ».::Create a poster and a text ready to post. In WhatsApp, choose “My status”.',
+'Produit::Product','Choisir un produit::Choose a product','Type d’annonce::Announcement type','🆕 NOUVEAU::🆕 NEW','🔥 PROMO::🔥 PROMO','⚠️ DERNIÈRES PIÈCES::⚠️ LAST PIECES','💥 DÉSTOCKAGE::💥 CLEARANCE','✅ EN STOCK::✅ IN STOCK',
+'Ancien prix::Old price','Prix annoncé::Announced price','Petit message (facultatif)::Short message (optional)','Créer l’affiche::Create the poster','Texte prêt à coller::Text ready to paste',
+'📲 Publier sur mon statut WhatsApp::📲 Post on my WhatsApp status','Dans la liste qui s’ouvre, choisissez WhatsApp puis « Mon statut ».::In the list that opens, choose WhatsApp then “My status”.','Ex. Valable jusqu’à samedi::e.g. Valid until Saturday',
+'Les marchandises prises à crédit chez vos fournisseurs.::Goods taken on credit from your suppliers.','Total à payer::Total to pay','Fournisseur::Supplier','Montant dû (FCFA)::Amount due (FCFA)','À payer avant le (facultatif)::Pay before (optional)','Note (facultatif)::Note (optional)','Ajouter::Add',
+'Payer::Pay','Ex. Grossiste Mokolo::e.g. Mokolo wholesaler','Ex. 10 sacs de riz::e.g. 10 bags of rice','Montant payé::Amount paid','Sans date limite::No due date','Vous ne devez rien. 🎉::You owe nothing. 🎉',
+'Un lien à envoyer à vos clients : ils voient vos produits en stock et leurs prix, et vous commandent sur WhatsApp. Aucune installation pour eux.::A link to send to your customers: they see your products in stock and their prices, and order from you on WhatsApp. Nothing to install for them.',
+'📲 Envoyer le catalogue::📲 Send the catalogue','Copier le lien::Copy the link','Mon catalogue en lien::My catalogue link',
+'Suivez qui a cotisé et qui reçoit à chaque tour.::Track who has contributed and who receives each round.','Nom du groupe::Group name','Cotisation par personne (FCFA)::Contribution per person (FCFA)','Membres (un nom par ligne, dans l’ordre de passage)::Members (one name per line, in order of turn)','Créer le groupe::Create the group',
+'Ex. Njangi des commerçantes::e.g. Women traders’ njangi','Aidez un autre commerçant à quitter son cahier, et gagnez 1 mois Pro gratuit.::Help another merchant leave their notebook, and earn 1 free Pro month.','Comment ça marche::How it works',
+'1. Envoyez le message ci-dessous à un commerçant.::1. Send the message below to a merchant.','2. Quand il prend un abonnement Pro, il indique votre code parrain.::2. When he takes a Pro subscription, he gives your referral code.','3. Vous recevez 1 mois Pro offert.::3. You get 1 free Pro month.',
+'Votre code parrain :::Your referral code:','(Le lien contient mon code parrain, tu n’as rien à écrire.)::(The link contains my referral code, you have nothing to type.)','📲 Envoyer sur WhatsApp::📲 Send on WhatsApp',
+'Mon stock en statut::My stock on status','Cochez les produits à annoncer. L’application crée une affiche avec leurs prix, à publier sur votre statut WhatsApp.::Tick the products to announce. The app creates a poster with their prices, to post on your WhatsApp status.',
+'Tout cocher::Tick all','Tout décocher::Untick all','Reçoit ce tour::Receives this round','Collecté ::Collected ','Pas encore payé::Not paid yet','✓ Payé::✓ Paid','📲 Rappel au groupe sur WhatsApp::📲 Group reminder on WhatsApp','Passer au tour suivant::Go to next round','Supprimer ce groupe::Delete this group','Groupe introuvable.::Group not found.',
+'DISPONIBLE::AVAILABLE','En stock aujourd’hui · ::In stock today · ','Passez ou écrivez-moi !::Drop by or write to me!'
+];
+E.forEach(function(x){var i=x.lastIndexOf('::');if(i>0){var k=x.slice(0,i),v=x.slice(i+2);if(k.slice(-1)===':'&&x.indexOf(':::')>-1){k=x.slice(0,x.indexOf(':::')+1);v=x.slice(x.indexOf(':::')+3)}EX[k]=v}});
+[[' produit(s) en stock avec un prix seront dans le catalogue.',' product(s) in stock with a price will be in the catalogue.'],
+ ['Le lien montre l’état du stock à l’instant où vous le créez : renvoyez-le après chaque changement.','The link shows the stock as it is when you create it: send it again after each change.'],
+ ['à payer à vos fournisseurs','to pay to your suppliers'],[' échéance(s) proche(s)',' due date(s) coming up'],['📦 À recommander bientôt : ','📦 Reorder soon: '],
+ [' en stock',' in stock'],[' membres',' members'],[' chacun',' each'],['Tour ','Round '],['Cotisation : ','Contribution: '],
+ ['En retard : ','Late: '],['À payer avant le ','Due by '],
+ ['Produit n°1 : ','Top product: '],[' vendus)',' sold)'],['Dont à crédit : ','Of which on credit: '],['Dépenses : ','Expenses: '],['Dettes clients : ','Customer debts: '],[' en retard)',' overdue)'],[' : résumé de la semaine (',': weekly summary ('],
+ ['Bonjour ! J’utilise « Mon Carnet Digital » pour noter mes ventes, mon stock et les dettes de mes clients sur mon téléphone. Essai gratuit de 14 jours :','Hello! I use “Mon Carnet Digital” to record my sales, stock and my customers’ debts on my phone. 14-day free trial:'],
+ ['Plafond de crédit','Credit limit']
+].forEach(function(p){PH.push(p)});
+[['Vos données sont gardées dans ce navigateur, sur cet appareil.','Your data is kept in this browser, on this device.'],[' Dernière sauvegarde : ',' Last backup: '],[' Envoyez la copie sur WhatsApp (à vous-même ou à un proche) ou copiez le texte.',' Send the copy on WhatsApp (to yourself or a relative) or copy the text.']].forEach(function(p){PH.push(p)});
+['💡 Your real profit = sales − purchase price − expenses. Write down the purchase price of your 5 best-selling products.','💡 Set a credit limit for each customer and always ask for a promised payment date.','💡 Reorder before you run out: check every week which products you sell the most.','💡 Announce your new products and prices on your WhatsApp status with the app’s poster.'].forEach(function(v,i){EX[TIPS4[i]]=v});
+EX['Collecté :']='Collected:';EX['Ex. Mama Adèle']='e.g. Mama Adele';EX['Ex. Fatou']='e.g. Fatou';
+PH.sort(function(a,b){return b[0].length-a[0].length});
+RX.push([/^(\d+) clients? en retard$/,'$1 customer(s) overdue'],[/^📲 Relancer mes clients \((\d+)\)$/,'📲 Chase my customers ($1)'],[/^(\d+) jours?$/,'$1 day(s)'],[/^≈ (\d+) jours?$/,'≈ $1 day(s)'],[/^de stock \((\d+) restant\)$/,'of stock ($1 left)'],
+ [/^sur (\d[\d\s ]*FCFA)$/,'out of $1'],[/^Créer l’affiche \((\d+) produits?\)$/,'Create the poster ($1 product(s))'],[/(\d{2}\/\d{2}\/\d{4}) au (\d{2}\/\d{2}\/\d{4})/g,'$1 to $2']);
+})();
 
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';

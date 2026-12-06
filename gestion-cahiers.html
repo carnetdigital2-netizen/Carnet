@@ -38,9 +38,13 @@ function api(path,opt,retry){
     return r});
 }
 function logout(){sess=null;try{localStorage.removeItem('gc_sess')}catch(e){}view='login';draw()}
+function login(){
+  email=$('em').value.trim().toLowerCase();var pw=$('pw').value;if(!email||!pw){note('E-mail et mot de passe requis.');return}
+  fetch(SB.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,email:email};sv();loadOrders()}).catch(function(){note('E-mail ou mot de passe incorrect.')});
+}
 function sendCode(){
   email=$('em').value.trim().toLowerCase();if(!email)return;
-  fetch(SB.url+'/auth/v1/otp',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:email,create_user:true})}).then(function(r){if(!r.ok)throw 0;view='code';draw();note('Code envoyé par e-mail.')}).catch(function(){note('Envoi impossible.')});
+  fetch(SB.url+'/auth/v1/otp?redirect_to='+encodeURIComponent(location.origin+location.pathname),{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:email,create_user:true})}).then(function(r){if(!r.ok)throw 0;view='code';draw();note('E-mail envoyé.')}).catch(function(){note('Envoi impossible.')});
 }
 function verify(){
   var c=$('cd').value.trim();
@@ -55,8 +59,8 @@ function loadOrders(){
 function dt(s){try{return new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return s}}
 function draw(){
   var h='';
-  if(view==='login')h='<div class="card"><p>Connexion réservée à l’équipe. Un code sera envoyé à votre e-mail.</p><input id="em" type="email" placeholder="Votre e-mail" value="'+esc(email)+'"><button onclick="sendCode()">Recevoir le code</button></div>';
-  else if(view==='code')h='<div class="card"><p>Code reçu par e-mail à <b>'+esc(email)+'</b></p><input id="cd" inputmode="numeric" placeholder="Code à 6 chiffres"><button onclick="verify()">Se connecter</button><button class="ghost" onclick="view=\'login\';draw()">Changer d’e-mail</button></div>';
+  if(view==='login')h='<div class="card"><p>Connexion réservée à l’équipe.</p><input id="em" type="email" placeholder="Votre e-mail" autocomplete="username" value="'+esc(email)+'"><input id="pw" type="password" placeholder="Mot de passe de cette page" autocomplete="current-password"><button onclick="login()">Se connecter</button></div>';
+  else if(view==='code')h='<div class="card"><p>Un e-mail vient d’être envoyé à <b>'+esc(email)+'</b>.</p><p><b>Ouvrez cet e-mail sur ce téléphone et touchez le lien de connexion</b> : vous arriverez directement sur cette page, connecté. Regardez aussi dans les Spam.</p><p class="m">S’il contient un code à 6 chiffres, tapez-le ici :</p><input id="cd" inputmode="numeric" placeholder="Code (facultatif)"><button onclick="verify()">Valider le code</button><button class="ghost" onclick="view=\'login\';draw()">Changer d’e-mail</button></div>';
   else if(view==='list'){
     h='<div class="row"><span class="m">'+esc(sess&&sess.email)+'</span><span><button class="ghost" onclick="loadOrders()">🔄</button><button class="ghost" onclick="logout()">Sortir</button></span></div><div class="list">';
     var order={question:0,recue:1,en_cours:2,prete:3,terminee:4,annulee:5};
@@ -107,5 +111,14 @@ function delPh(){
     var ps=(l||[]).filter(function(x){return x.name}).map(function(x){return cur.token+'/'+x.name});if(!ps.length){note('Aucune photo.');return}
     return api('/storage/v1/object/cahiers',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:ps})}).then(function(r){if(!r.ok)throw 0;note('Photos supprimées.');loadPh()})}).catch(function(){note('Suppression impossible.')});
 }
-ld();if(sess&&sess.access_token){view='list';loadOrders()}else draw();
+function fromHash(){
+  var h=location.hash.replace(/^#/,'');if(h.indexOf('access_token=')<0)return false;
+  var q={};h.split('&').forEach(function(x){var a=x.split('=');q[a[0]]=decodeURIComponent(a[1]||'')});
+  if(!q.access_token)return false;
+  var em='';try{var pl=JSON.parse(decodeURIComponent(escape(atob(q.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')))));em=pl.email||''}catch(e){}
+  sess={access_token:q.access_token,refresh_token:q.refresh_token,email:em};sv();
+  try{history.replaceState(null,'',location.pathname)}catch(e){}return true}
+if(location.hash.indexOf('error')>-1){view='login';draw();note('Lien expiré ou déjà utilisé : demandez-en un nouveau.')}
+else if(fromHash()){view='list';loadOrders()}
+else{ld();if(sess&&sess.access_token){view='list';loadOrders()}else draw()}
 </script></body></html>

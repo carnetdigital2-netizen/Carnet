@@ -1397,6 +1397,23 @@ vPro=function(){
 })();
 [['Envoi automatique','Automatic sending'],['Après avoir payé, entrez le numéro Orange Money qui a envoyé l’argent, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est reçu : ouvrez l’application, ou touchez « Vérifier ».','After paying, enter the Orange Money number that sent the money, then send your request. Your Pro activates by itself once the payment is received: open the app, or tap “Check”.'],['Numéro Orange Money qui a payé','Orange Money number that paid'],['Entrez le numéro Orange Money qui a payé (9 chiffres).','Enter the Orange Money number that paid (9 digits).'],['Paiement reçu. Activation en cours.','Payment received. Activation in progress.'],['Collez le SMS de paiement ci-dessus, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est vérifié : ouvrez l’application, ou touchez « Vérifier ».','Paste the payment SMS above, then send your request. Your Pro activates by itself once the payment is checked: open the app, or tap “Check”.'],['📨 Envoyer ma demande','📨 Send my request'],['🔄 Vérifier mon abonnement','🔄 Check my subscription'],['⏳ Demande envoyée le ','⏳ Request sent on '],['. Vérification en cours.','. Checking in progress.'],['Collez d’abord le SMS de paiement.','Paste the payment SMS first.'],['Demande envoyée. Vérification en cours.','Request sent. Checking in progress.'],['Envoi impossible. Utilisez WhatsApp ci-dessous.','Could not send. Use WhatsApp below.'],['Demande en cours de vérification.','Request being checked.'],['Rien de nouveau pour le moment.','Nothing new for now.'],['Vérification impossible. Réessayez avec internet.','Could not check. Try again with internet.'],['Paiement non reconnu. Contactez-nous sur WhatsApp.','Payment not recognised. Contact us on WhatsApp.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
 
+
+/* iPhone : le lien d'appel USSD ne fonctionne pas (WhatsApp s'ouvre, # et * perdus) : on affiche le code à copier */
+function isIOS(){var u=navigator.userAgent||'';return /iPad|iPhone|iPod/.test(u)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+window.copyUssd=function(code){
+  var ok=function(){note('Code copié. Collez-le dans le clavier du téléphone.')},ko=function(){note('Copie impossible. Recopiez le code à la main.')};
+  try{navigator.clipboard.writeText(code).then(ok).catch(function(){try{var t=document.createElement('textarea');t.value=code;document.body.appendChild(t);t.select();document.execCommand('copy');document.body.removeChild(t);ok()}catch(e){ko()}})}catch(e){ko()}
+};
+function iosFix(h){
+  if(!isIOS())return h;
+  return h.replace(/<a class="btn"[^>]*href="tel:%23150\*1\*1\*(\d+)\*(\d+)\*2%23"[^>]*>[^<]*<\/a>(<p class="m" style="margin:6px 0 0">[^<]*<\/p>)?/g,function(_,om,p){
+    var code='#150*1*1*'+om+'*'+p+'*2#';
+    return '<div style="border:1px solid var(--line,#e2dccb);border-radius:14px;padding:12px;margin:8px 0"><b>Sur iPhone</b><p class="m" style="margin:6px 0">1. Touchez « Copier le code ».<br>2. Ouvrez l’app Téléphone et collez le code dans le clavier.<br>3. Appuyez sur appel, puis tapez votre code secret.</p><div style="font-size:18px;font-weight:700;word-break:break-all;margin:6px 0">'+code+'</div><button class="full" style="margin-top:6px" onclick="copyUssd(\''+code+'\')">📋 Copier le code</button></div>'});
+}
+var _vPro9=vPro;vPro=function(){return iosFix(_vPro9())};
+var _xc9=XV.cahier;XV.cahier=function(){return iosFix(_xc9.apply(this,arguments))};
+[['Sur iPhone','On iPhone'],['1. Touchez « Copier le code ».','1. Tap “Copy the code”.'],['2. Ouvrez l’app Téléphone et collez le code dans le clavier.','2. Open the Phone app and paste the code on the keypad.'],['3. Appuyez sur appel, puis tapez votre code secret.','3. Press call, then type your secret code.'],['📋 Copier le code','📋 Copy the code'],['Code copié. Collez-le dans le clavier du téléphone.','Code copied. Paste it on the phone keypad.'],['Copie impossible. Recopiez le code à la main.','Could not copy. Type the code by hand.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

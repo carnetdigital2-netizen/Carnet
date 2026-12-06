@@ -1358,6 +1358,43 @@ XV.outils=function(){return _out7()+'<div class="card"><div class="t">Mise en ro
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.cah&&S.cah.status!=='terminee'&&tab==='cahier')chRefresh(0)});
 (function(){var f=XV.cahier;XV.cahier=function(){if(S.cah&&!window._chPoll){window._chPoll=1;setTimeout(function(){window._chPoll=0;if(tab==='cahier')chRefresh(0)},400)}return f()}})();
 
+
+/* ================= VAGUE 8 : abonnement Pro automatique (demande + vérification) ================= */
+var proBusy=false;
+window.proSendReq=function(){
+  if(proBusy)return;
+  var e=$('pf'),pf=e?e.value.trim():proTxt;proTxt=pf;var pl=proPlan();
+  if(!pf){note('Collez d’abord le SMS de paiement.');return}
+  proBusy=true;
+  sbRpc('pro_request',{p_sid:S.sid,p_shop:S.shop||'',p_phone:S.shopTel||'',p_months:pl.m,p_amount:pl.p,p_proof:pf,p_ref:S.ref||''}).then(function(){
+    proBusy=false;S.proReq={at:today(),m:pl.m};save();render();note('Demande envoyée. Vérification en cours.')
+  }).catch(function(){proBusy=false;note('Envoi impossible. Utilisez WhatsApp ci-dessous.')});
+};
+window.proCheck=function(manual){
+  return sbRpc('pro_status',{p_sid:S.sid}).then(function(r){
+    var o=r&&r[0];if(!o)return;
+    if(o.until_date&&/^\d{4}-\d\d-\d\d$/.test(o.until_date)&&o.until_date>(S.proUntil||'')){
+      S.proUntil=o.until_date;S.proReq=null;save();render();
+      if(o.until_date>=today())note('Pro activé jusqu’au '+dfr(o.until_date));return}
+    if(o.pending){if(manual)note('Demande en cours de vérification.');return}
+    if(o.refused&&S.proReq){S.proReq=null;save();render();note('Paiement non reconnu. Contactez-nous sur WhatsApp.');return}
+    if(manual)note('Rien de nouveau pour le moment.')
+  }).catch(function(){if(manual)note('Vérification impossible. Réessayez avec internet.')});
+};
+var _vPro8=vPro;
+vPro=function(){
+  var h=_vPro8();
+  var st=S.proReq?'<p class="m">⏳ Demande envoyée le '+dfr(S.proReq.at)+'. Vérification en cours.</p>':'';
+  var c='<div class="card"><div class="t">Envoi automatique</div><p class="m">Collez le SMS de paiement ci-dessus, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est vérifié : ouvrez l’application, ou touchez « Vérifier ».</p>'+st+'<button class="full" onclick="proSendReq()">📨 Envoyer ma demande</button><button class="ghost full" onclick="proCheck(1)">🔄 Vérifier mon abonnement</button></div>';
+  var k='<div class="card"><div class="t">J’ai un code</div>';
+  return h.indexOf(k)>-1?h.replace(k,c+k):h+c;
+};
+(function(){
+  if(location.hash.indexOf('#cat=')===0)return;
+  setTimeout(function(){try{if(S.sid&&(S.proReq||S.proChk!==today())){S.proChk=today();save();proCheck(0)}}catch(e){}},3500);
+})();
+[['Envoi automatique','Automatic sending'],['Collez le SMS de paiement ci-dessus, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est vérifié : ouvrez l’application, ou touchez « Vérifier ».','Paste the payment SMS above, then send your request. Your Pro activates by itself once the payment is checked: open the app, or tap “Check”.'],['📨 Envoyer ma demande','📨 Send my request'],['🔄 Vérifier mon abonnement','🔄 Check my subscription'],['⏳ Demande envoyée le ','⏳ Request sent on '],['. Vérification en cours.','. Checking in progress.'],['Collez d’abord le SMS de paiement.','Paste the payment SMS first.'],['Demande envoyée. Vérification en cours.','Request sent. Checking in progress.'],['Envoi impossible. Utilisez WhatsApp ci-dessous.','Could not send. Use WhatsApp below.'],['Demande en cours de vérification.','Request being checked.'],['Rien de nouveau pour le moment.','Nothing new for now.'],['Vérification impossible. Réessayez avec internet.','Could not check. Try again with internet.'],['Paiement non reconnu. Contactez-nous sur WhatsApp.','Payment not recognised. Contact us on WhatsApp.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
+
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
 };

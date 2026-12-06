@@ -21,7 +21,7 @@ button.ghost{background:#fff;border:1px solid #cfc7ae}button.navy{background:var
 var SB={url:'https://brgasbiviupkmvxxfege.supabase.co',key:'sb_publishable_Bc3DafpRFUGH_aw4q_ISJA_gQMQxnFT'};
 var Q=['Ligne illisible : écrivez le nom ou le montant correct.','Le montant ne se lit pas bien : pouvez-vous le préciser ?','Le paiement n’est pas arrivé : vérifiez votre message de confirmation.','Cette page est coupée : quelle est la dette totale de cette ligne ?'];
 var ST={recue:'Reçue',en_cours:'En cours',question:'Question posée',prete:'Prête',terminee:'Terminée',annulee:'Annulée'};
-var sess=null,orders=[],cur=null,view='login',email='',msg='';
+var sess=null,orders=[],cur=null,view='login',email='',msg='',tab='cah',reqs=[];
 function $(i){return document.getElementById(i)}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 function note(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(note.t);note.t=setTimeout(function(){e.style.display='none'},2600)}
@@ -52,9 +52,43 @@ function verify(){
 }
 function loadOrders(){
   api('/rest/v1/cahier_orders?select=*&order=created_at.desc&limit=100').then(function(r){
-    if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(l){orders=l;view='list';draw()}).catch(function(e){
+    if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(l){orders=l;view='list';draw();loadReqs()}).catch(function(e){
     if(String(e.message)==='nosess'||String(e.message)==='expired'){logout();return}
     note('Chargement impossible. Votre e-mail est-il bien administrateur ?');view='list';orders=[];draw()});
+}
+
+
+var PP={1:1500,3:4000,6:7500,12:14000};
+function cahPrice(n){return n<=3?2000:n<=6?3000:4000}
+function pparse(x){var a=null,m=/(\d[\d .,]*\d|\d)\s*(?:FCFA|XAF|F\b)/i.exec(x||'');if(m)a=parseInt(m[1].replace(/[^\d]/g,''),10);var i=/(?:\btransaction\b|\bid\b|\bref(?:\.|erence)?\b|\br[ée]f[ée]rence\b)[^A-Z0-9]{0,15}(?=[A-Z0-9.\-]*\d)([A-Z0-9][A-Z0-9.\-]{5,})/i.exec(x||'');return {a:a,id:i?i[1].replace(/[.\-]+$/,'').toUpperCase():''}}
+function seenTx(id,selfId){if(!id)return 0;var n=0;reqs.forEach(function(r){if(r.id!==selfId&&pparse(r.proof).id===id)n++});orders.forEach(function(o){if(o.id!==selfId&&pparse(o.pay_txt).id===id)n++});return n}
+function payFlags(txt,expected,selfId){
+  var p=pparse(txt),h='';
+  if(!txt)return '<div class="m">⚠️ Aucune preuve de paiement.</div>';
+  h+=p.a==null?'<div class="m">⚠️ Montant non lu dans le SMS.</div>':(p.a===expected?'<div style="color:var(--green)">✅ Montant lu : '+p.a+' F (attendu : '+expected+' F)</div>':'<div style="color:var(--red)"><b>⚠️ Montant lu : '+p.a+' F, attendu : '+expected+' F</b></div>');
+  if(!p.id)h+='<div class="m">⚠️ Identifiant de transaction non lu.</div>';
+  else{var n=seenTx(p.id,selfId);h+=n?'<div style="color:var(--red)"><b>⚠️ Identifiant '+esc(p.id)+' déjà vu '+n+' fois. Probable fraude.</b></div>':'<div style="color:var(--green)">✅ Identifiant '+esc(p.id)+' jamais vu</div>'}
+  return h}
+function totals(){
+  var now=new Date(),pad=function(n){return String(n).padStart(2,'0')},d=now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate()),m=d.slice(0,7),td=0,tm=0;
+  reqs.forEach(function(r){if(r.status!=='approuvee'||r.note||!r.amount)return;var u=new Date(r.updated_at),k=u.getFullYear()+'-'+pad(u.getMonth()+1)+'-'+pad(u.getDate());if(k===d)td+=r.amount;if(k.slice(0,7)===m)tm+=r.amount});
+  return '<div class="card"><div class="row"><span>Abonnements approuvés aujourd’hui</span><b>'+td+' F</b></div><div class="row"><span>Ce mois</span><b>'+tm+' F</b></div><p class="m">Comparez le soir avec le solde réel de votre compte Orange Money.</p></div>'}
+function loadReqs(){
+  api('/rest/v1/pro_requests?select=*&order=created_at.desc&limit=100').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(l){reqs=l;if(view==='list')draw()}).catch(function(){})
+}
+function drawReqs(){
+  var p=reqs.filter(function(r){return r.status==='attente'}),d=reqs.filter(function(r){return r.status!=='attente'}).slice(0,15),h=totals();
+  h+=p.length?p.map(function(r){return '<div class="card" style="cursor:default"><div class="row"><b>'+esc(r.shop||'(sans nom)')+'</b><span class="tag recue">'+r.months+' mois · '+esc(r.amount||0)+' F</span></div><div class="m">Identifiant : <b>'+esc(r.sid)+'</b> · '+dt(r.created_at)+(r.phone?' · Tél. '+esc(r.phone):'')+(r.ref?'<br>🤝 Parrain : <b>'+esc(r.ref)+'</b> (1 mois offert à l’approbation)':'')+'</div>'+payFlags(r.proof,PP[r.months]||0,r.id)+'<pre>'+esc(r.proof||'(aucune preuve)')+'</pre><button class="navy" onclick="proOk(\''+esc(r.id)+'\')">✅ Approuver</button><button class="red" onclick="proNo(\''+esc(r.id)+'\')">Refuser</button></div>'}).join(''):'<div class="card m">Aucune demande en attente.</div>';
+  if(d.length)h+='<h2>Récent</h2><div class="card">'+d.map(function(r){return '<div class="row" style="margin:6px 0"><span>'+esc(r.sid)+(r.note?' <span class="m">(cadeau parrain)</span>':'')+'</span><span class="m">'+(r.status==='approuvee'?'→ '+esc(r.until_date):'refusée')+'</span></div>'}).join('')+'</div>';
+  return h
+}
+function proOk(id){
+  var r=reqs.filter(function(x){return x.id===id})[0];if(!r||!confirm('Avez-vous bien reçu '+(r.amount||'')+' FCFA de la part de '+(r.shop||r.sid)+' ?'))return;
+  api('/rest/v1/rpc/pro_approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_id:id})}).then(function(x){if(!x.ok)throw 0;return x.json()}).then(function(u){note('Pro jusqu’au '+u+'.');loadReqs()}).catch(function(){note('Échec. Réessayez.')})
+}
+function proNo(id){
+  if(!confirm('Refuser cette demande ?'))return;
+  api('/rest/v1/rpc/pro_reject',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({p_id:id})}).then(function(x){if(!x.ok)throw 0;note('Refusée.');loadReqs()}).catch(function(){note('Échec. Réessayez.')})
 }
 function dt(s){try{return new Date(s).toLocaleString('fr-FR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}catch(e){return s}}
 function draw(){
@@ -62,9 +96,10 @@ function draw(){
   if(view==='login')h='<div class="card"><p>Connexion réservée à l’équipe.</p><input id="em" type="email" placeholder="Votre e-mail" autocomplete="username" value="'+esc(email)+'"><input id="pw" type="password" placeholder="Mot de passe de cette page" autocomplete="current-password"><button onclick="login()">Se connecter</button></div>';
   else if(view==='code')h='<div class="card"><p>Un e-mail vient d’être envoyé à <b>'+esc(email)+'</b>.</p><p><b>Ouvrez cet e-mail sur ce téléphone et touchez le lien de connexion</b> : vous arriverez directement sur cette page, connecté. Regardez aussi dans les Spam.</p><p class="m">S’il contient un code à 6 chiffres, tapez-le ici :</p><input id="cd" inputmode="numeric" placeholder="Code (facultatif)"><button onclick="verify()">Valider le code</button><button class="ghost" onclick="view=\'login\';draw()">Changer d’e-mail</button></div>';
   else if(view==='list'){
-    h='<div class="row"><span class="m">'+esc(sess&&sess.email)+'</span><span><button class="ghost" onclick="loadOrders()">🔄</button><button class="ghost" onclick="logout()">Sortir</button></span></div><div class="list">';
-    var order={question:0,recue:1,en_cours:2,prete:3,terminee:4,annulee:5};
+    var np=reqs.filter(function(r){return r.status==='attente'}).length;
+    h='<div class="row"><span class="m">'+esc(sess&&sess.email)+'</span><span><button class="ghost" onclick="loadOrders()">🔄</button><button class="ghost" onclick="logout()">Sortir</button></span></div><div><button class="'+(tab==='cah'?'navy':'ghost')+'" onclick="tab=\'cah\';draw()">Cahiers</button><button class="'+(tab==='pro'?'navy':'ghost')+'" onclick="tab=\'pro\';draw()">Abonnements'+(np?' ('+np+')':'')+'</button></div><div class="list">';
     var l=orders.slice();
+    if(tab==='pro')h+=drawReqs();else
     h+=l.length?l.map(function(o){return '<div class="card" onclick="openO(\''+o.id+'\')"><div class="row"><b>'+esc(o.shop||'(sans nom)')+'</b><span class="tag '+esc(o.status)+'">'+esc(ST[o.status]||o.status)+'</span></div><div class="m">'+esc(o.id.slice(0,8).toUpperCase())+' · '+o.pages+' photo(s) · '+dt(o.created_at)+'</div></div>'}).join(''):'<div class="card m">Aucune commande.</div>';
     h+='</div>';
   }else if(view==='order'&&cur){
@@ -72,7 +107,7 @@ function draw(){
     h='<button class="ghost" onclick="loadOrders()">← Commandes</button>';
     h+='<div class="card"><div class="row"><b>'+esc(o.shop||'(sans nom)')+'</b><span class="tag '+esc(o.status)+'">'+esc(ST[o.status]||o.status)+'</span></div>'
       +'<div class="m">Réf. '+esc(o.id.slice(0,8).toUpperCase())+' · '+o.pages+' photo(s) · '+dt(o.created_at)+'<br>Identifiant client : '+esc(o.sid||'-')+' · Tél. boutique : '+esc(o.phone||'-')+'</div>'
-      +'<h2>Preuve de paiement</h2><pre>'+esc(o.pay_txt||'')+'</pre>'
+      +'<h2>Preuve de paiement</h2>'+payFlags(o.pay_txt,cahPrice(o.pages),o.id)+'<pre>'+esc(o.pay_txt||'')+'</pre>'
       +(o.status==='question'?'<p class="m">Question posée : '+esc(o.question||'')+'</p>':'')+(o.answer?'<p><b>Réponse du commerçant :</b> '+esc(o.answer)+'</p>':'')+'</div>';
     h+='<h2>Photos</h2><div id="ph" class="ph"><span class="m">Chargement…</span></div>';
     h+='<h2>Saisie</h2><div class="card"><label class="m">Dettes (une ligne par client : nom montant téléphone date)</label><textarea id="rd" rows="8" placeholder="Tante Rose 25000 677000001 12/12">'+esc((o.result||{}).d||'')+'</textarea>'

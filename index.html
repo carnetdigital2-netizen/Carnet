@@ -261,7 +261,7 @@ var PRO={price:1500,om:'656442067',mtn:'',wa:'237656442067',plans:[{m:1,p:1500},
 var planSel=1,proTxt='';
 function proPlan(){return PRO.plans.filter(function(x){return x.m===planSel})[0]||PRO.plans[0]}
 function proMsg(){var pl=proPlan(),t='Bonjour, je veux passer au Pro ('+pl.m+' mois).\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid+'\nJ’ai envoyé '+fmt(pl.p)+' par mobile money.';if(proTxt)t+='\n\nMessage de confirmation :\n'+proTxt.slice(0,500);return t}
-function proParse(t){var a=null,m=/(\d[\d .,]*\d|\d)\s*(?:FCFA|XAF|F\b)/i.exec(t||'');if(m)a=parseInt(m[1].replace(/[^\d]/g,''),10);var i=/(?:\btransaction\b|\bid\b|\bref(?:\.|erence)?\b|\br[ée]f[ée]rence\b)[^A-Z0-9]{0,15}([A-Z0-9][A-Z0-9.\-]{5,})/i.exec(t||'');return {a:a,id:i?i[1].replace(/[.\-]+$/,''):''}}
+function proParse(t){var a=null,m=/(\d[\d .,]*\d|\d)\s*(?:FCFA|XAF|F\b)/i.exec(t||'');if(m)a=parseInt(m[1].replace(/[^\d]/g,''),10);var i=/(?:\btransaction\b|\bid\b|\bref(?:\.|erence)?\b|\br[ée]f[ée]rence\b)[^A-Z0-9]{0,15}(?=[A-Z0-9.\-]*\d)([A-Z0-9][A-Z0-9.\-]{5,})/i.exec(t||'');return {a:a,id:i?i[1].replace(/[.\-]+$/,''):''}}
 function proProof(){var e=$('pf');proTxt=e?e.value.trim():proTxt;var pl=proPlan(),r=proParse(proTxt),el=$('pf-info'),l=document.getElementById('pf-wa');
   if(l)l.href='https://wa.me/'+PRO.wa+'?text='+encodeURIComponent(proMsg());
   if(!el)return;

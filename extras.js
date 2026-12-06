@@ -1258,7 +1258,7 @@ RX.push([/^(\d+) clients? en retard$/,'$1 customer(s) overdue'],[/^📲 Relancer
 
 /* ================= VAGUE 7 : mise en route du cahier (commande en ligne) ================= */
 var SB={url:'https://brgasbiviupkmvxxfege.supabase.co',key:'sb_publishable_Bc3DafpRFUGH_aw4q_ISJA_gQMQxnFT'};
-var CAH={maxPhotos:10,om:'656442067',tiers:[[3,2000],[6,3000],[10,4000]]};
+var CAH={maxPhotos:10,om:'695321078',tiers:[[3,2000],[6,3000],[10,4000]]};
 function chPrice(n){for(var i=0;i<CAH.tiers.length;i++)if(n<=CAH.tiers[i][0])return CAH.tiers[i][1];return CAH.tiers[CAH.tiers.length-1][1]}
 var chPhotos=[],chBusy=false,chForm={proof:'',ok:false};
 function sbH(extra){return Object.assign({apikey:SB.key},extra||{})}
@@ -1360,14 +1360,16 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden&&S.c
 
 
 /* ================= VAGUE 8 : abonnement Pro automatique (demande + vérification) ================= */
-var proBusy=false;
+var proBusy=false,proPoll=0;
 window.proSendReq=function(){
   if(proBusy)return;
   var e=$('pf'),pf=e?e.value.trim():proTxt;proTxt=pf;var pl=proPlan();
-  if(!pf){note('Collez d’abord le SMS de paiement.');return}
-  proBusy=true;
-  sbRpc('pro_request',{p_sid:S.sid,p_shop:S.shop||'',p_phone:S.shopTel||'',p_months:pl.m,p_amount:pl.p,p_proof:pf,p_ref:S.ref||''}).then(function(){
-    proBusy=false;S.proReq={at:today(),m:pl.m};save();render();note('Demande envoyée. Vérification en cours.')
+  var n=$('pf-ph'),ph=n?n.value.replace(/\D/g,'').slice(-9):(S.omNum||'');
+  if(!/^6\d{8}$/.test(ph)){note('Entrez le numéro Orange Money qui a payé (9 chiffres).');return}
+  S.omNum=ph;proBusy=true;
+  sbRpc('pro_request',{p_sid:S.sid,p_shop:S.shop||'',p_phone:S.shopTel||'',p_months:pl.m,p_amount:pl.p,p_proof:pf,p_ref:S.ref||'',p_payer:ph}).then(function(){
+    proBusy=false;S.proReq={at:today(),m:pl.m};save();render();note('Demande envoyée. Vérification en cours.');
+    var k=0;clearInterval(proPoll);proPoll=setInterval(function(){k++;if(k>18||!S.proReq){clearInterval(proPoll);return}proCheck(0)},10000)
   }).catch(function(){proBusy=false;note('Envoi impossible. Utilisez WhatsApp ci-dessous.')});
 };
 window.proCheck=function(manual){
@@ -1376,7 +1378,7 @@ window.proCheck=function(manual){
     if(o.until_date&&/^\d{4}-\d\d-\d\d$/.test(o.until_date)&&o.until_date>(S.proUntil||'')){
       S.proUntil=o.until_date;S.proReq=null;save();render();
       if(o.until_date>=today())note('Pro activé jusqu’au '+dfr(o.until_date));return}
-    if(o.pending){if(manual)note('Demande en cours de vérification.');return}
+    if(o.pending){if(manual||o.paid)note(o.paid?'Paiement reçu. Activation en cours.':'Demande en cours de vérification.');return}
     if(o.refused&&S.proReq){S.proReq=null;save();render();note('Paiement non reconnu. Contactez-nous sur WhatsApp.');return}
     if(manual)note('Rien de nouveau pour le moment.')
   }).catch(function(){if(manual)note('Vérification impossible. Réessayez avec internet.')});
@@ -1385,7 +1387,7 @@ var _vPro8=vPro;
 vPro=function(){
   var h=_vPro8();
   var st=S.proReq?'<p class="m">⏳ Demande envoyée le '+dfr(S.proReq.at)+'. Vérification en cours.</p>':'';
-  var c='<div class="card"><div class="t">Envoi automatique</div><p class="m">Collez le SMS de paiement ci-dessus, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est vérifié : ouvrez l’application, ou touchez « Vérifier ».</p>'+st+'<button class="full" onclick="proSendReq()">📨 Envoyer ma demande</button><button class="ghost full" onclick="proCheck(1)">🔄 Vérifier mon abonnement</button></div>';
+  var c='<div class="card"><div class="t">Envoi automatique</div><p class="m">Après avoir payé, entrez le numéro Orange Money qui a envoyé l’argent, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est reçu : ouvrez l’application, ou touchez « Vérifier ».</p><label>Numéro Orange Money qui a payé</label><input id="pf-ph" inputmode="numeric" maxlength="12" placeholder="Ex. 677123456" value="'+esc(S.omNum||(/^6\d{8}$/.test(S.shopTel||'')?S.shopTel:''))+'">'+st+'<button class="full" onclick="proSendReq()">📨 Envoyer ma demande</button><button class="ghost full" onclick="proCheck(1)">🔄 Vérifier mon abonnement</button></div>';
   var k='<div class="card"><div class="t">J’ai un code</div>';
   return h.indexOf(k)>-1?h.replace(k,c+k):h+c;
 };
@@ -1393,7 +1395,7 @@ vPro=function(){
   if(location.hash.indexOf('#cat=')===0)return;
   setTimeout(function(){try{if(S.sid&&(S.proReq||S.proChk!==today())){S.proChk=today();save();proCheck(0)}}catch(e){}},3500);
 })();
-[['Envoi automatique','Automatic sending'],['Collez le SMS de paiement ci-dessus, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est vérifié : ouvrez l’application, ou touchez « Vérifier ».','Paste the payment SMS above, then send your request. Your Pro activates by itself once the payment is checked: open the app, or tap “Check”.'],['📨 Envoyer ma demande','📨 Send my request'],['🔄 Vérifier mon abonnement','🔄 Check my subscription'],['⏳ Demande envoyée le ','⏳ Request sent on '],['. Vérification en cours.','. Checking in progress.'],['Collez d’abord le SMS de paiement.','Paste the payment SMS first.'],['Demande envoyée. Vérification en cours.','Request sent. Checking in progress.'],['Envoi impossible. Utilisez WhatsApp ci-dessous.','Could not send. Use WhatsApp below.'],['Demande en cours de vérification.','Request being checked.'],['Rien de nouveau pour le moment.','Nothing new for now.'],['Vérification impossible. Réessayez avec internet.','Could not check. Try again with internet.'],['Paiement non reconnu. Contactez-nous sur WhatsApp.','Payment not recognised. Contact us on WhatsApp.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
+[['Envoi automatique','Automatic sending'],['Après avoir payé, entrez le numéro Orange Money qui a envoyé l’argent, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est reçu : ouvrez l’application, ou touchez « Vérifier ».','After paying, enter the Orange Money number that sent the money, then send your request. Your Pro activates by itself once the payment is received: open the app, or tap “Check”.'],['Numéro Orange Money qui a payé','Orange Money number that paid'],['Entrez le numéro Orange Money qui a payé (9 chiffres).','Enter the Orange Money number that paid (9 digits).'],['Paiement reçu. Activation en cours.','Payment received. Activation in progress.'],['Collez le SMS de paiement ci-dessus, puis envoyez votre demande. Votre Pro s’active tout seul dès que le paiement est vérifié : ouvrez l’application, ou touchez « Vérifier ».','Paste the payment SMS above, then send your request. Your Pro activates by itself once the payment is checked: open the app, or tap “Check”.'],['📨 Envoyer ma demande','📨 Send my request'],['🔄 Vérifier mon abonnement','🔄 Check my subscription'],['⏳ Demande envoyée le ','⏳ Request sent on '],['. Vérification en cours.','. Checking in progress.'],['Collez d’abord le SMS de paiement.','Paste the payment SMS first.'],['Demande envoyée. Vérification en cours.','Request sent. Checking in progress.'],['Envoi impossible. Utilisez WhatsApp ci-dessous.','Could not send. Use WhatsApp below.'],['Demande en cours de vérification.','Request being checked.'],['Rien de nouveau pour le moment.','Nothing new for now.'],['Vérification impossible. Réessayez avec internet.','Could not check. Try again with internet.'],['Paiement non reconnu. Contactez-nous sur WhatsApp.','Payment not recognised. Contact us on WhatsApp.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
 
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';

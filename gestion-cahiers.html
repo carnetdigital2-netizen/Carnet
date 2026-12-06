@@ -58,6 +58,7 @@ function loadOrders(){
 }
 
 
+var evs=[];
 var PP={1:1500,3:4000,6:7500,12:14000};
 function cahPrice(n){return n<=3?2000:n<=6?3000:4000}
 function pparse(x){var a=null,m=/(\d[\d .,]*\d|\d)\s*(?:FCFA|XAF|F\b)/i.exec(x||'');if(m)a=parseInt(m[1].replace(/[^\d]/g,''),10);var i=/(?:\btransaction\b|\bid\b|\bref(?:\.|erence)?\b|\br[ée]f[ée]rence\b)[^A-Z0-9]{0,15}(?=[A-Z0-9.\-]*\d)([A-Z0-9][A-Z0-9.\-]{5,})/i.exec(x||'');return {a:a,id:i?i[1].replace(/[.\-]+$/,'').toUpperCase():''}}
@@ -74,12 +75,14 @@ function totals(){
   reqs.forEach(function(r){if(r.status!=='approuvee'||r.note||!r.amount)return;var u=new Date(r.updated_at),k=u.getFullYear()+'-'+pad(u.getMonth()+1)+'-'+pad(u.getDate());if(k===d)td+=r.amount;if(k.slice(0,7)===m)tm+=r.amount});
   return '<div class="card"><div class="row"><span>Abonnements approuvés aujourd’hui</span><b>'+td+' F</b></div><div class="row"><span>Ce mois</span><b>'+tm+' F</b></div><p class="m">Comparez le soir avec le solde réel de votre compte Orange Money.</p></div>'}
 function loadReqs(){
+  api('/rest/v1/sms_events?select=*&order=received_at.desc&limit=15').then(function(r){return r.ok?r.json():[]}).then(function(l){evs=l}).catch(function(){});
   api('/rest/v1/pro_requests?select=*&order=created_at.desc&limit=100').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(l){reqs=l;if(view==='list')draw()}).catch(function(){})
 }
 function drawReqs(){
   var p=reqs.filter(function(r){return r.status==='attente'}),d=reqs.filter(function(r){return r.status!=='attente'}).slice(0,15),h=totals();
-  h+=p.length?p.map(function(r){return '<div class="card" style="cursor:default"><div class="row"><b>'+esc(r.shop||'(sans nom)')+'</b><span class="tag recue">'+r.months+' mois · '+esc(r.amount||0)+' F</span></div><div class="m">Identifiant : <b>'+esc(r.sid)+'</b> · '+dt(r.created_at)+(r.phone?' · Tél. '+esc(r.phone):'')+(r.ref?'<br>🤝 Parrain : <b>'+esc(r.ref)+'</b> (1 mois offert à l’approbation)':'')+'</div>'+payFlags(r.proof,PP[r.months]||0,r.id)+'<pre>'+esc(r.proof||'(aucune preuve)')+'</pre><button class="navy" onclick="proOk(\''+esc(r.id)+'\')">✅ Approuver</button><button class="red" onclick="proNo(\''+esc(r.id)+'\')">Refuser</button></div>'}).join(''):'<div class="card m">Aucune demande en attente.</div>';
+  h+=p.length?p.map(function(r){return '<div class="card" style="cursor:default"><div class="row"><b>'+esc(r.shop||'(sans nom)')+'</b><span class="tag recue">'+r.months+' mois · '+esc(r.amount||0)+' F</span></div><div class="m">Identifiant : <b>'+esc(r.sid)+'</b> · '+dt(r.created_at)+(r.phone?' · Tél. '+esc(r.phone):'')+(r.ref?'<br>🤝 Parrain : <b>'+esc(r.ref)+'</b> (1 mois offert à l’approbation)':'')+'</div>'+(r.paid_event?'<div style="color:var(--green)"><b>✅ Paiement confirmé par le SMS d’Orange Money</b></div>':(r.payer?'<div class="m">En attente du SMS de '+esc(r.payer)+'…</div>':''))+(r.payer?'<div class="m">N° payeur : '+esc(r.payer)+'</div>':'')+payFlags(r.proof,PP[r.months]||0,r.id)+'<pre>'+esc(r.proof||'(aucune preuve)')+'</pre><button class="navy" onclick="proOk(\''+esc(r.id)+'\')">✅ Approuver</button><button class="red" onclick="proNo(\''+esc(r.id)+'\')">Refuser</button></div>'}).join(''):'<div class="card m">Aucune demande en attente.</div>';
   if(d.length)h+='<h2>Récent</h2><div class="card">'+d.map(function(r){return '<div class="row" style="margin:6px 0"><span>'+esc(r.sid)+(r.note?' <span class="m">(cadeau parrain)</span>':'')+'</span><span class="m">'+(r.status==='approuvee'?'→ '+esc(r.until_date):'refusée')+'</span></div>'}).join('')+'</div>';
+  if(evs.length)h+='<h2>SMS Orange Money reçus</h2><div class="card">'+evs.map(function(e){return '<div class="row" style="margin:6px 0"><span>'+esc(e.amount==null?'?':e.amount)+' F · '+esc(e.payer||'?')+'</span><span class="m">'+esc(e.status)+' · '+dt(e.received_at)+'</span></div>'}).join('')+'<p class="m">associe = rapproché d’une demande · nouveau = en attente · ignore / illisible / expediteur = à vérifier.</p></div>';
   return h
 }
 function proOk(id){

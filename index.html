@@ -257,7 +257,7 @@ function summaryLink(){var t=today(),n=0,tot=0,cr=0,pay=0,bm={};
   var b=S.boss.replace(/\D/g,'');if(b.length===9)b='237'+b;return 'https://wa.me/'+b+'?text='+encodeURIComponent(tr(m))}
 var payMode='Espèces';
 function payOpts(){return ['Espèces','Orange Money','MTN MoMo'].map(function(m){return '<option'+(m===payMode?' selected':'')+'>'+m+'</option>'}).join('')}
-var PRO={price:1500,om:'656442067',mtn:'',wa:'237656442067',plans:[{m:1,p:1500},{m:3,p:4000},{m:6,p:7500},{m:12,p:14000}]};
+var PRO={price:1500,om:'695321078',mtn:'',wa:'237656442067',plans:[{m:1,p:1500},{m:3,p:4000},{m:6,p:7500},{m:12,p:14000}]};
 var planSel=1,proTxt='';
 function proPlan(){return PRO.plans.filter(function(x){return x.m===planSel})[0]||PRO.plans[0]}
 function proMsg(){var pl=proPlan(),t='Bonjour, je veux passer au Pro ('+pl.m+' mois).\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid+'\nJ’ai envoyé '+fmt(pl.p)+' par mobile money.';if(proTxt)t+='\n\nMessage de confirmation :\n'+proTxt.slice(0,500);return t}

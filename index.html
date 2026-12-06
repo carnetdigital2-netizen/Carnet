@@ -11,7 +11,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="theme-color" content="#0b1b3a">
 <meta name="apple-mobile-web-app-title" content="Mon Carnet">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Inter:wght@400;500;600&display=swap" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Inter:wght@400;500;600&display=swap"></noscript>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@400;600;800&family=Inter:wght@400;500;600&display=swap">
 <style>
 :root{--bg:#f5f2ea;--card:#fff;--ink:#0b1b3a;--mute:#5b6784;--gold:#a87a10;--goldbg:#f3e3b0;--line:#e2dccb;--red:#b3261e;--green:#1b7a46;--navy:#0b1b3a;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -257,21 +257,7 @@ function summaryLink(){var t=today(),n=0,tot=0,cr=0,pay=0,bm={};
   var b=S.boss.replace(/\D/g,'');if(b.length===9)b='237'+b;return 'https://wa.me/'+b+'?text='+encodeURIComponent(tr(m))}
 var payMode='Espèces';
 function payOpts(){return ['Espèces','Orange Money','MTN MoMo'].map(function(m){return '<option'+(m===payMode?' selected':'')+'>'+m+'</option>'}).join('')}
-var PRO={price:1500,om:'656442067',mtn:'',wa:'237656442067',plans:[{m:1,p:1500},{m:3,p:4000},{m:6,p:7500},{m:12,p:14000}]};
-var planSel=1,proTxt='';
-function proPlan(){return PRO.plans.filter(function(x){return x.m===planSel})[0]||PRO.plans[0]}
-function proMsg(){var pl=proPlan(),t='Bonjour, je veux passer au Pro ('+pl.m+' mois).\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid+'\nJ’ai envoyé '+fmt(pl.p)+' par mobile money.';if(proTxt)t+='\n\nMessage de confirmation :\n'+proTxt.slice(0,500);return t}
-function proParse(t){var a=null,m=/(\d[\d .,]*\d|\d)\s*(?:FCFA|XAF|F\b)/i.exec(t||'');if(m)a=parseInt(m[1].replace(/[^\d]/g,''),10);var i=/(?:\btransaction\b|\bid\b|\bref(?:\.|erence)?\b|\br[ée]f[ée]rence\b)[^A-Z0-9]{0,15}([A-Z0-9][A-Z0-9.\-]{5,})/i.exec(t||'');return {a:a,id:i?i[1].replace(/[.\-]+$/,''):''}}
-function proProof(){var e=$('pf');proTxt=e?e.value.trim():proTxt;var pl=proPlan(),r=proParse(proTxt),el=$('pf-info'),l=document.getElementById('pf-wa');
-  if(l)l.href='https://wa.me/'+PRO.wa+'?text='+encodeURIComponent(proMsg());
-  if(!el)return;
-  if(!proTxt){el.innerHTML='';return}
-  var h='';
-  if(r.a)h+=(r.a===pl.p?'✅ Montant lu : '+fmt(r.a):'⚠️ Montant lu : '+fmt(r.a)+' (la formule choisie coûte '+fmt(pl.p)+')');
-  else h+='Montant non reconnu : pas grave, le message sera envoyé tel quel.';
-  if(r.id)h+='<br>Référence : <b>'+esc(r.id)+'</b>';
-  el.innerHTML=h}
-function pasteProof(){try{navigator.clipboard.readText().then(function(t){$('pf').value=t;proProof()}).catch(function(){note('Appuyez longuement dans la case, puis « Coller ».')})}catch(e){note('Appuyez longuement dans la case, puis « Coller ».')}}
+var PRO={price:1500,om:'656442067',mtn:'',wa:'237656442067'};
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function addDays(s,n){var d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return ymd(d)}
 function daysLeft(u){return Math.round((new Date(u+'T12:00:00')-new Date(today()+'T12:00:00'))/86400000)}
@@ -288,17 +274,12 @@ function proBanner(){var left=daysLeft(proEnd());
   return '<div class="card" style="border-color:var(--gold)"><b>Essai Pro gratuit : '+left+' jour(s) restant(s)</b><p class="m">Bilan du mois, résumé du jour, reçus client et mode employé.</p><button class="full" style="margin-top:0" onclick="go(\'pro\')">Voir le Pro</button></div>'}
 function proStatusCard(){var left=daysLeft(proEnd());return '<div class="card"><div class="t">Abonnement</div><p class="m">'+(paid()?'Pro actif jusqu’au '+dfr(S.proUntil):(left>=0?'Essai gratuit : '+left+' jour(s) restant(s)':'Pro terminé'))+'<br>Identifiant de la boutique : <b>'+S.sid+'</b></p><button class="full" style="margin-top:0" onclick="go(\'pro\')">Passer au Pro</button></div>'}
 function vPro(){var left=daysLeft(proEnd()),st=paid()?'Pro actif jusqu’au '+dfr(S.proUntil):(left>=0?'Essai gratuit : '+left+' jour(s) restant(s)':'Pro terminé');
-  var pl=proPlan();
-  var wa=PRO.wa?'https://wa.me/'+PRO.wa+'?text='+encodeURIComponent(proMsg()):'';
+  var wa=PRO.wa?'https://wa.me/'+PRO.wa+'?text='+encodeURIComponent('Bonjour, je veux passer au Pro.\nBoutique : '+(S.shop||'sans nom')+'\nIdentifiant : '+S.sid+'\nJ’ai envoyé '+fmt(PRO.price)+' par mobile money.'):'';
   var h='<h1>Passer au Pro</h1><p class="sub">'+st+'</p>';
-  h+='<div class="card"><div class="t">Ce que le Pro ajoute</div><div class="item"><div>📊 Bilan du mois : votre vrai bénéfice</div></div><div class="item"><div>👥 Mode employé : il ne voit ni prix d’achat ni bénéfice</div></div><div class="item"><div>📲 Rappels WhatsApp aux clients qui vous doivent</div></div><div class="item"><div>📲 Résumé du jour par WhatsApp</div></div><div class="item"><div>🧾 Reçu client par WhatsApp</div></div><p class="m">Vos ventes, votre stock et vos dettes restent toujours accessibles, même sans Pro.</p></div>';
-  h+='<div class="card"><div class="t">1. Choisissez la durée</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">'+PRO.plans.map(function(x){var on=x.m===planSel,sv=PRO.price*x.m-x.p;return '<button class="'+(on?'':'ghost')+'" style="margin:0;padding:10px 6px" onclick="pickPlan('+x.m+')"><b>'+x.m+' mois</b><br>'+fmt(x.p)+(sv>0?'<br><small>Vous gagnez '+fmt(sv)+'</small>':'')+'</button>'}).join('')+'</div></div>';
-  h+='<div class="card"><div class="t">2. Envoyez '+fmt(pl.p)+' par mobile money</div><p class="m">'+(PRO.om?'Orange Money : <b style="font-size:20px;color:var(--ink)">'+esc(PRO.om)+'</b><br><button class="ghost small" style="margin:6px 0 10px" onclick="copyNum(\''+esc(PRO.om)+'\')">Copier le numéro</button><br>':'')+(PRO.mtn?'MTN MoMo : <b>'+esc(PRO.mtn)+'</b><br>':'')+(PRO.om||PRO.mtn?'':'<b>Numéro à renseigner par le propriétaire de l’application.</b><br>')+'Dans le motif ou le message du transfert, écrivez votre identifiant : <b>'+S.sid+'</b>.</p>'+(PRO.om?'<a class="btn" style="display:block" href="tel:%23150*1*1*'+esc(PRO.om)+'*'+pl.p+'*2%23">📞 Payer '+fmt(pl.p)+' par Orange Money</a><p class="m" style="margin:6px 0 0">Le téléphone compose le code à votre place. Vous n’avez plus qu’à appuyer sur appel, puis taper votre code secret.</p>':'')+(PRO.mtn?'<a class="btn ghost" style="display:block" href="tel:*126%23">📞 Ouvrir MTN MoMo (*126#)</a>':'')+'</div>';
-  h+='<div class="card"><div class="t">3. Prévenez-nous et recevez votre code</div><p class="m">Le message est déjà écrit. Vous recevez votre code en quelques minutes, puis vous le tapez ci-dessous.</p><label>Preuve de paiement (recommandé)</label><textarea id="pf" rows="3" placeholder="Copiez le SMS de confirmation et collez-le ici" oninput="proProof()">'+esc(proTxt)+'</textarea><button class="ghost small" style="margin:6px 0" onclick="pasteProof()">📋 Coller le message copié</button><p id="pf-info" class="m"></p>'+(wa?'<a id="pf-wa" class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa+'">Prévenir sur WhatsApp</a>':'')+'</div>';
+  h+='<div class="card"><div class="t">Ce que le Pro ajoute</div><div class="item"><div>📊 Bilan du mois : votre vrai bénéfice</div></div><div class="item"><div>👥 Mode employé : il ne voit ni prix d’achat ni bénéfice</div></div><div class="item"><div>📲 Résumé du jour par WhatsApp</div></div><div class="item"><div>🧾 Reçu client par WhatsApp</div></div><p class="m">Vos ventes, votre stock et vos dettes restent toujours accessibles, même sans Pro.</p></div>';
+  h+='<div class="card"><div class="t">S’abonner : '+fmt(PRO.price)+' par mois</div><p class="m">1. Envoyez '+fmt(PRO.price)+' par mobile money :<br>'+(PRO.om?'Orange Money : <b>'+esc(PRO.om)+'</b><br>':'')+(PRO.mtn?'MTN MoMo : <b>'+esc(PRO.mtn)+'</b><br>':'')+(PRO.om||PRO.mtn?'':'<b>Numéro à renseigner par le propriétaire de l’application.</b><br>')+'2. Prévenez-nous sur WhatsApp avec votre identifiant : <b>'+S.sid+'</b>.<br>3. Vous recevez un code. Tapez-le ci-dessous.</p>'+(wa?'<a class="btn" style="display:block" target="_blank" rel="noopener" href="'+wa+'">Prévenir sur WhatsApp</a>':'')+'</div>';
   h+='<div class="card"><div class="t">J’ai un code</div><input id="ac" placeholder="Ex. A7K3Q9-261130-5F2D9" autocapitalize="characters" autocomplete="off"><button class="full" onclick="activate()">Activer</button></div>';
   return h}
-function pickPlan(m){proTxt=($('pf')?$('pf').value.trim():proTxt);planSel=m;render();proProof()}
-function copyNum(n){try{navigator.clipboard.writeText(n).then(function(){note('Numéro copié.')}).catch(function(){note('Copie impossible. Notez le numéro.')})}catch(e){note('Copie impossible. Notez le numéro.')}}
 function activate(){var c=$('ac').value.trim().toUpperCase().replace(/\s/g,''),m=/^([A-Z0-9]{6})-(\d{6})-([A-Z0-9]{5})$/.exec(c);
   if(!m||m[1]!==S.sid||chk(m[1],m[2])!==m[3]){note('Code non valide pour cette boutique.');return}
   var u='20'+m[2].slice(0,2)+'-'+m[2].slice(2,4)+'-'+m[2].slice(4,6);
@@ -331,7 +312,7 @@ function testPush(){var t=$('nt').value.trim().replace(/[^a-zA-Z0-9_-]/g,'');var
 EX['Notifications automatiques']='Automatic notifications';EX['Version hébergée seulement. Sur le téléphone du patron : installez l’application ntfy et abonnez-vous au nom secret ci-dessous. Sur le téléphone de l’employé : entrez le même nom secret.']='Hosted version only. On the owner’s phone: install the ntfy app and subscribe to the secret name below. On the employee’s phone: enter the same secret name.';EX['Nom secret (ex. généré)']='Secret name (e.g. generated)';EX['Générer']='Generate';EX['Envoyer un test']='Send a test';
 [[' (crédit)',' (credit)'],['Entrez d’abord le nom secret.','Enter the secret name first.'],['Test envoyé.','Test sent.'],['Envoi impossible. Vérifiez la connexion et le nom secret.','Sending failed. Check the connection and the secret name.'],['Test : le carnet est bien connecté.','Test: the ledger is connected.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
 var pendPic='';
-function pickPhoto(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,600/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);pendPic=c.toDataURL('image/jpeg',0.78);$('pv').innerHTML='<img src="'+pendPic+'" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px">'};im.onerror=function(){note('Photo non lisible.')};im.src=r.result};r.readAsDataURL(f)}
+function pickPhoto(inp){var f=inp.files&&inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var s=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);pendPic=c.toDataURL('image/jpeg',0.7);$('pv').innerHTML='<img src="'+pendPic+'" alt="" style="width:72px;height:72px;object-fit:cover;border-radius:10px">'};im.onerror=function(){note('Photo non lisible.')};im.src=r.result};r.readAsDataURL(f)}
 function pphoto(id){var p=S.products.filter(function(x){return x.id===id})[0];return p&&p.pic?p.pic:''}
 function removePic(){pendPic='-';$('pv').innerHTML=''}
 EX['Photo du produit (facultatif)']='Product photo (optional)';EX['Retirer la photo']='Remove photo';
@@ -390,7 +371,7 @@ function vDebts(){
     h+='<label>Paiement promis le</label><input type="date" value="'+(c.due||'')+'" onchange="setDue(\''+c.id+'\',this.value)" style="margin-bottom:8px">';
     h+='<div class="row"><input id="m'+c.id+'" type="number" inputmode="numeric" min="0" placeholder="Montant"><button class="small" onclick="mv(\''+c.id+'\',-1)">Reçu</button><button class="ghost small" onclick="mv(\''+c.id+'\',1)">Dette +</button></div>';
     h+='<div class="row wrap" style="margin-top:8px">';
-    if(c.balance>0)h+=isPro()?'<a class="btn ghost" target="_blank" rel="noopener" href="'+wa(c,0)+'">📲 Rappel WhatsApp</a>':'<button class="ghost" onclick="go(\'pro\')">🔒 Rappel WhatsApp (Pro)</button>';
+    if(c.phone&&c.balance>0)h+='<a class="btn ghost" target="_blank" rel="noopener" href="'+wa(c,0)+'">Rappel WhatsApp</a>';
     if(c.phone&&c.history.length)h+='<a class="btn ghost" target="_blank" rel="noopener" href="'+wa(c,1)+'">Relevé</a>';
     h+=''+(role==='emp'?'':'<button class="ghost" onclick="editClient(\''+c.id+'\')">Modifier</button><button class="ghost" onclick="delClient(\''+c.id+'\')">Supprimer</button>')+'</div>';
     var last=c.history.slice(-3).reverse();
@@ -400,7 +381,7 @@ function vDebts(){
   return h;
 }
 function wa(c,st){
-  var n=String(c.phone||'').replace(/\D/g,'');if(n.length===9)n='237'+n;
+  var n=c.phone.replace(/\D/g,'');if(n.length===9)n='237'+n;
   var msg='Bonjour '+c.name+', petit rappel : votre solde chez '+(S.shop||'nous')+' est de '+fmt(c.balance)+'. Merci de passer régler quand vous pouvez.';
   if(st)msg='Relevé de compte'+(S.shop?' – '+S.shop:'')+'\nClient : '+c.name+'\n'+c.history.slice(-15).map(function(x){return dfr(x.d)+' : '+(x.t==='dette'?'+':'−')+fmt(x.a)+(x.n?' ('+x.n+')':'')}).join('\n')+'\nSolde : '+fmt(c.balance);
   return 'https://wa.me/'+n+'?text='+encodeURIComponent(tr(msg));
@@ -424,14 +405,14 @@ function vMore(){
   h+='<div class="card"><div class="t">Notifications automatiques</div><p class="m">Version hébergée seulement. Sur le téléphone du patron : installez l’application ntfy et abonnez-vous au nom secret ci-dessous. Sur le téléphone de l’employé : entrez le même nom secret.</p><input id="nt" value="'+esc(S.ntfy)+'" placeholder="Nom secret (ex. généré)" autocapitalize="none" autocomplete="off"><div class="row" style="margin-top:8px"><button class="ghost" onclick="genTopic()">Générer</button><button class="ghost" onclick="testPush()">Envoyer un test</button></div><button class="full" onclick="saveNtfy()">Enregistrer</button></div>';
   h+='<div class="card"><div class="t">Code du patron</div><p class="m">Un verrou simple pour empêcher un curieux d’ouvrir le carnet. Il ne chiffre pas les données. Si vous l’oubliez, il n’y a pas de récupération : notez-le.</p><input id="pin1" type="password" inputmode="numeric" maxlength="8" placeholder="4 à 8 chiffres (vide = sans code)"><button class="full" onclick="setPin()">Enregistrer le code</button></div>';
   h+='<div class="card"><div class="t">Mode employé</div><p class="m">Avec ce code, l’employé ne voit ni le prix d’achat, ni le bilan, ni les réglages. Il ne peut ni annuler une vente, ni modifier le stock, ni supprimer un client. Il faut d’abord un code patron. Avant de passer le téléphone, appuyez sur « Verrouiller le carnet » (Accueil). C’est un verrou d’écran, pas un coffre-fort.</p><input id="pin2" type="password" inputmode="numeric" maxlength="8" placeholder="Code employé (4 à 8 chiffres)"><button class="full" onclick="setEpin()">Enregistrer le code employé</button></div>';
-  h+='<div class="card"><div class="t">Sauvegarder mes données</div><p class="m">Vos données sont gardées dans ce navigateur, sur cet appareil. '+(S.bk?'Dernière sauvegarde : '+dfr(S.bk)+'. ':'')+'Envoyez la copie sur WhatsApp (à vous-même ou à un proche) ou copiez le texte.</p><button class="full" style="margin-top:0" onclick="bkShare()">Envoyer ma sauvegarde</button><button class="ghost full" onclick="bkCopy()">Copier le texte</button><textarea id="bk" readonly onclick="this.select()" style="margin-top:10px">'+esc(JSON.stringify(Object.assign({},S,{pin:'',epin:'',ntfy:'',products:S.products.map(function(p){var q=Object.assign({},p);delete q.pic;return q})})))+'</textarea></div>';
+  h+='<div class="card"><div class="t">Sauvegarder mes données</div><p class="m">Vos données sont gardées dans ce navigateur, sur cet appareil. Copiez ce texte et gardez-le dans vos notes ou envoyez-le-vous par WhatsApp.</p><textarea id="bk" readonly onclick="this.select()">'+esc(JSON.stringify(Object.assign({},S,{pin:'',epin:'',ntfy:'',products:S.products.map(function(p){var q=Object.assign({},p);delete q.pic;return q})})))+'</textarea></div>';
   h+='<div class="card"><div class="t">Restaurer une sauvegarde</div><p class="m">Collez ici le texte sauvegardé, puis appuyez sur Restaurer. Cela remplace les données actuelles.</p><textarea id="rs" placeholder="Collez la sauvegarde ici"></textarea><button class="full" onclick="restore()">Restaurer</button></div>';
   h+='<div class="card"><div class="t">Installer sur l’iPhone</div><p class="m">Dans Safari, appuyez sur Partager, puis sur « Sur l’écran d’accueil ».</p></div>';
   h+='<div class="card"><button class="ghost full" style="margin-top:0" onclick="wipe()">Effacer toutes les données</button></div>';
   return h;
 }
 function restore(){
-  try{var p=JSON.parse($('rs').value);if(!(p&&p.sales&&p.products&&p.clients))throw 0;ask('rs','Cela remplace vos données.',function(){var o=S.pin,oe=S.epin,nf=S.ntfy,sd=S.sid,fi=S.first,pu=S.proUntil;var L=window.lic?window.lic(p,{sid:sd,first:fi,proUntil:pu}):{sid:sd,first:fi,proUntil:pu};S=p;S.ntfy=nf||'';S.sid=L.sid;S.first=L.first;S.proUntil=L.proUntil;S.shop=S.shop||'';S.boss=S.boss||'';S.emp=S.emp||'';S.exp=S.exp||[];S.pin=o||'';S.epin=oe||'';save();go('home');note('Données restaurées.')})}
+  try{var p=JSON.parse($('rs').value);if(!(p&&p.sales&&p.products&&p.clients))throw 0;ask('rs','Cela remplace vos données.',function(){var o=S.pin,oe=S.epin,nf=S.ntfy,sd=S.sid,fi=S.first,pu=S.proUntil;S=p;S.ntfy=nf||'';S.sid=sd;S.first=fi;S.proUntil=pu;S.shop=S.shop||'';S.boss=S.boss||'';S.emp=S.emp||'';S.exp=S.exp||[];S.pin=o||'';S.epin=oe||'';save();go('home');note('Données restaurées.')})}
   catch(e){note('Sauvegarde non valide. Collez le texte complet.')}
 }
 function wipe(){ask('wipe','Tout effacer ?',function(){S={sales:[],products:[],clients:[],shop:'',pin:'',boss:'',emp:'',exp:[],epin:'',sid:S.sid,first:S.first,proUntil:S.proUntil};save();go('home');note('Données effacées.')})}

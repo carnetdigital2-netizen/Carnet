@@ -40,7 +40,7 @@ function api(path,opt,retry){
 function logout(){sess=null;try{localStorage.removeItem('gc_sess')}catch(e){}view='login';draw()}
 function login(){
   email=$('em').value.trim().toLowerCase();var pw=$('pw').value;if(!email||!pw){note('E-mail et mot de passe requis.');return}
-  fetch(SB.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})}).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,email:email};sv();loadOrders()}).catch(function(){note('E-mail ou mot de passe incorrect.')});
+  fetch(SB.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SB.key,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:pw})}).then(function(r){return r.json().catch(function(){return{}}).then(function(j){if(!r.ok){var m=(j.error_description||j.msg||j.message||j.error||'')+'';throw new Error(r.status+' '+m)}return j})}).then(function(j){sess={access_token:j.access_token,refresh_token:j.refresh_token,email:email};sv();loadOrders()}).catch(function(e){var m=(e&&e.message)||'';note(/Failed to fetch|NetworkError|Load failed/i.test(m)||!m?'Connexion impossible. Vérifiez internet.':/not confirmed/i.test(m)?'Compte non confirmé : recréez-le avec Auto Confirm.':/invalid login/i.test(m)?'E-mail ou mot de passe incorrect.':'Erreur : '+m.slice(0,90))});
 }
 function sendCode(){
   email=$('em').value.trim().toLowerCase();if(!email)return;

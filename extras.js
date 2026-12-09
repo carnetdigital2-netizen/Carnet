@@ -189,7 +189,7 @@ vSales=function(){
 
 /* ---------- pages légales ---------- */
 XV.cgu=function(){return back()+'<h1>Conditions d’utilisation</h1><p class="sub">Dernière mise à jour : décembre 2026</p><div class="card"><p class="m"><b>1. Service.</b> '+APP_NAME+' aide un commerçant à noter ses ventes, son stock et les dettes de ses clients. Ce n’est ni un logiciel comptable officiel ni un conseil financier.</p><p class="m"><b>2. Vos données.</b> Elles restent sur votre téléphone. Si vous activez la sauvegarde cloud, une copie chiffrée en transit est stockée à votre nom. Faites des sauvegardes régulières : en cas de perte du téléphone sans sauvegarde cloud, les données ne peuvent pas être récupérées.</p><p class="m"><b>3. Abonnement Pro.</b> Le Pro coûte 1 500 FCFA par mois, payé par mobile money. Aucun remboursement après activation du code, sauf erreur de notre part. Sans Pro, vos ventes, stock et dettes restent accessibles.</p><p class="m"><b>4. Responsabilité.</b> Vous êtes responsable de l’exactitude de ce que vous saisissez et des messages que vous envoyez à vos clients. Le service est fourni « en l’état », sans garantie de disponibilité continue.</p><p class="m"><b>5. Attestation d’activité.</b> Elle est générée à partir de vos propres saisies. Elle n’est pas certifiée et ne remplace pas un document comptable.</p><p class="m"><b>6. Contact.</b> Questions : WhatsApp au +'+SUPPORT_WA+'.</p></div>'};
-XV.privacy=function(){return back()+'<h1>Confidentialité</h1><p class="sub">Dernière mise à jour : décembre 2026</p><div class="card"><p class="m"><b>Ce que nous collectons.</b> Sans compte : rien. Vos données restent dans votre téléphone. Avec la sauvegarde cloud : votre e-mail et une copie de vos données (ventes, stock, clients, dépenses).</p><p class="m"><b>Pourquoi.</b> Uniquement pour vous permettre de retrouver vos données et vérifier votre abonnement. Nous ne vendons pas vos données et ne les partageons pas.</p><p class="m"><b>Vos clients.</b> Les noms et numéros que vous saisissez sont ceux de vos propres clients. Utilisez-les seulement pour votre commerce, comme les rappels de paiement.</p><p class="m"><b>Messages WhatsApp.</b> Ils s’ouvrent dans WhatsApp sur votre téléphone. Nous ne les lisons pas.</p><p class="m"><b>Suppression.</b> « Effacer toutes les données » (dans Plus) vide votre téléphone. Pour supprimer aussi la copie cloud, écrivez-nous sur WhatsApp au +'+SUPPORT_WA+'.</p></div>'};
+XV.privacy=function(){return back()+'<h1>Confidentialité</h1><p class="sub">Dernière mise à jour : décembre 2026</p><div class="card"><p class="m"><b>Ce que nous collectons.</b> Sans compte : rien. Vos données restent dans votre téléphone. Avec la sauvegarde dans le nuage (facultative, Pro) : l’identifiant de votre boutique et une copie chiffrée de vos données, que nous ne pouvons pas lire.</p><p class="m"><b>Pourquoi.</b> Uniquement pour vous permettre de retrouver vos données et vérifier votre abonnement. Nous ne vendons pas vos données et ne les partageons pas.</p><p class="m"><b>Vos clients.</b> Les noms et numéros que vous saisissez sont ceux de vos propres clients. Utilisez-les seulement pour votre commerce, comme les rappels de paiement.</p><p class="m"><b>Messages WhatsApp.</b> Ils s’ouvrent dans WhatsApp sur votre téléphone. Nous ne les lisons pas.</p><p class="m"><b>Suppression.</b> « Effacer toutes les données » (dans Plus) vide votre téléphone. Pour supprimer aussi la copie cloud, écrivez-nous sur WhatsApp au +'+SUPPORT_WA+'.</p></div>'};
 
 /* ---------- sauvegarde cloud (Supabase) + abonnement vérifié par serveur ---------- */
 var CLOUD={url:'',key:''};   // à remplir : voir GUIDE-CLOUD.md
@@ -1413,6 +1413,120 @@ function iosFix(h){
 var _vPro9=vPro;vPro=function(){return iosFix(_vPro9())};
 var _xc9=XV.cahier;XV.cahier=function(){return iosFix(_xc9.apply(this,arguments))};
 [['Sur iPhone','On iPhone'],['1. Touchez « Copier le code ».','1. Tap “Copy the code”.'],['2. Ouvrez l’app Téléphone et collez le code dans le clavier.','2. Open the Phone app and paste the code on the keypad.'],['3. Appuyez sur appel, puis tapez votre code secret.','3. Press call, then type your secret code.'],['📋 Copier le code','📋 Copy the code'],['Code copié. Collez-le dans le clavier du téléphone.','Code copied. Paste it on the phone keypad.'],['Copie impossible. Recopiez le code à la main.','Could not copy. Type the code by hand.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
+
+
+/* ================= VAGUE 9 : sauvegarde dans le nuage chiffrée (sans e-mail) ================= */
+var NU={alpha:'ABCDEFGHJKMNPQRSTUVWXYZ23456789',max:1500000,busy:false,t:0,keys:{},show:false};
+function nuB64(u){var s='';for(var i=0;i<u.length;i+=8192)s+=String.fromCharCode.apply(null,u.subarray(i,i+8192));return btoa(s)}
+function nuUn(b){var s=atob(b),u=new Uint8Array(s.length);for(var i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u}
+function nuNorm(c){return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
+function nuFmt(c){return c.replace(/(.{4})(?=.)/g,'$1-')}
+function nuGen(){var a=NU.alpha,o='';while(o.length<16){var b=crypto.getRandomValues(new Uint8Array(32));for(var i=0;i<b.length&&o.length<16;i++)if(b[i]<248)o+=a[b[i]%31]}return o}
+function nuKey(code,salt){
+  var k=code+'|'+nuB64(salt);if(NU.keys[k])return Promise.resolve(NU.keys[k]);
+  return crypto.subtle.importKey('raw',new TextEncoder().encode(code),'PBKDF2',false,['deriveKey']).then(function(m){
+    return crypto.subtle.deriveKey({name:'PBKDF2',salt:salt,iterations:120000,hash:'SHA-256'},m,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}).then(function(key){NU.keys[k]=key;return key});
+}
+function nuToken(code,sid){return crypto.subtle.digest('SHA-256',new TextEncoder().encode('bk-write:'+sid+':'+code)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return ('0'+x.toString(16)).slice(-2)}).join('')})}
+function nuGz(u8){
+  if(!window.CompressionStream)return Promise.resolve({z:0,data:u8});
+  return new Response(new Blob([u8]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer().then(function(b){return {z:1,data:new Uint8Array(b)}}).catch(function(){return {z:0,data:u8}});
+}
+function nuGun(u8){return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().then(function(b){return new Uint8Array(b)})}
+function nuData(level){
+  var o=JSON.parse(JSON.stringify(S));['pin','epin','ntfy','nuage','cah','proReq','proChk'].forEach(function(k){delete o[k]});
+  if(level>=1&&o.products)o.products.forEach(function(p){delete p.pic});
+  if(level>=2)delete o.logo;
+  return o;
+}
+function nuPack(code,level){
+  var txt=JSON.stringify(nuData(level)),salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12));
+  return nuGz(new TextEncoder().encode(txt)).then(function(g){
+    return nuKey(code,salt).then(function(key){return crypto.subtle.encrypt({name:'AES-GCM',iv:iv},key,g.data)}).then(function(ct){
+      return {s:JSON.stringify({v:1,z:g.z,s:nuB64(salt),i:nuB64(iv),c:nuB64(new Uint8Array(ct))}),h:h53(txt).toString(36),lv:level}})});
+}
+function nuPackFit(code){
+  return nuPack(code,0).then(function(r){if(r.s.length<=NU.max)return r;return nuPack(code,1).then(function(r2){if(r2.s.length<=NU.max)return r2;return nuPack(code,2)})});
+}
+function nuUnpack(str,code){
+  var h=JSON.parse(str);
+  return nuKey(code,nuUn(h.s)).then(function(key){return crypto.subtle.decrypt({name:'AES-GCM',iv:nuUn(h.i)},key,nuUn(h.c))}).then(function(buf){var u=new Uint8Array(buf);return h.z?nuGun(u):u}).then(function(u){return JSON.parse(new TextDecoder().decode(u))});
+}
+window.nuPush=function(manual){
+  var n=S.nuage;if(!n||!n.on||!n.ack||!n.code||NU.busy)return Promise.resolve();
+  if(!isPro()){if(manual)note('La sauvegarde automatique est une fonction Pro.');return Promise.resolve()}
+  NU.busy=true;
+  return nuPackFit(n.code).then(function(r){
+    if(!manual&&r.h===n.hash){NU.busy=false;return}
+    if(r.s.length>NU.max*1.6)throw new Error('big');
+    return nuToken(n.code,n.sid).then(function(tk){return sbRpc('bk_put',{p_sid:n.sid,p_token:tk,p_blob:r.s})}).then(function(){
+      n.last=new Date().toISOString();n.hash=r.h;n.size=r.s.length;n.lv=r.lv;_save();NU.busy=false;
+      if(manual){render();note('Sauvegarde faite.')}else if(tab==='nuage')render()})
+  }).catch(function(e){NU.busy=false;if(manual)note(/big/.test(e&&e.message)?'Données trop volumineuses.':/trop_vite/.test(e&&e.message)?'Patientez quelques secondes puis réessayez.':'Sauvegarde impossible pour le moment.')});
+};
+window.nuOn=function(){
+  if(!isPro()){go('pro');return}
+  if(!$('nu-ok')||!$('nu-ok').checked){note('Cochez la case pour confirmer votre accord.');return}
+  S.nuage={on:1,ack:0,sid:S.sid,code:nuGen(),last:'',hash:'',size:0};_save();NU.show=true;render();
+};
+window.nuAck=function(){
+  if(!$('nu-ack')||!$('nu-ack').checked){note('Notez d’abord votre code, puis cochez la case.');return}
+  S.nuage.ack=1;_save();NU.show=false;render();nuPush(1);
+};
+window.nuShow=function(){NU.show=!NU.show;render()};
+window.nuCopy=function(){
+  var c=nuFmt(S.nuage.code),ok=function(){note('Code copié.')},ko=function(){note('Copie impossible. Notez le code à la main.')};
+  try{navigator.clipboard.writeText(c).then(ok).catch(ko)}catch(e){ko()}
+};
+window.nuShare=function(){
+  var t='Sauvegarde Mon Carnet Digital\nIdentifiant boutique : '+S.nuage.sid+'\nCode de récupération : '+nuFmt(S.nuage.code);
+  if(navigator.share)navigator.share({text:t}).catch(function(){});else nuCopy();
+};
+window.nuOff=function(){
+  ask('nuoff','Cela supprime la copie dans le nuage.',function(){
+    var n=S.nuage;nuToken(n.code,n.sid).then(function(tk){return sbRpc('bk_delete',{p_sid:n.sid,p_token:tk})}).then(function(){S.nuage=null;_save();NU.show=false;render();note('Copie supprimée.')}).catch(function(){note('Suppression impossible. Réessayez avec internet.')});
+  });
+};
+window.nuRestore=function(){
+  var sid=nuNorm($('nu-rsid').value),code=nuNorm($('nu-rcode').value);
+  if(sid.length<4||code.length!==16){note('Entrez l’identifiant de la boutique et le code de 16 caractères.');return}
+  ask('nurest','Cela remplace les données de ce téléphone.',function(){
+    sbRpc('bk_get',{p_sid:sid}).then(function(r){var o=r&&r[0];if(!o||!o.blob)throw new Error('none');return nuUnpack(o.blob,code)}).then(function(p){
+      if(!(p&&p.sales&&p.products&&p.clients))throw new Error('bad');
+      var old=S;
+      p.sid=sid;p.first=dMin(p.first,old.first);p.proUntil=old.proUntil||'';
+      p.pin='';p.epin='';p.ntfy=old.ntfy||'';p.exp=p.exp||[];p.onb=1;
+      p.nuage={on:1,ack:1,sid:sid,code:code,last:new Date().toISOString(),hash:'',size:0};
+      S=p;_save();go('home');note('Données restaurées.');try{proCheck(0)}catch(e){}
+    }).catch(function(e){note(/none/.test(e&&e.message)?'Aucune sauvegarde pour cet identifiant.':'Code incorrect ou sauvegarde illisible.')});
+  });
+};
+XV.nuage=function(){
+  var n=S.nuage,h=back('more')+'<h1>Sauvegarde dans le nuage</h1><p class="sub">Retrouvez vos ventes, votre stock et vos dettes si vous perdez ou changez de téléphone.</p>';
+  if(n&&n.on&&!n.ack){
+    h+='<div class="card"><div class="t">Votre code de récupération</div><div style="font-size:24px;font-weight:700;letter-spacing:1px;text-align:center;margin:12px 0;word-break:break-all">'+esc(nuFmt(n.code))+'</div><p class="m">Notez-le sur papier, avec l’identifiant de votre boutique : <b>'+esc(n.sid)+'</b>. <b>Sans ce code, personne ne peut lire votre sauvegarde, pas même nous.</b> Si vous le perdez, la sauvegarde sera inutilisable.</p><button class="ghost full" onclick="nuCopy()">📋 Copier le code</button><button class="ghost full" onclick="nuShare()">📤 Me l’envoyer sur WhatsApp</button><label style="display:flex;gap:8px;align-items:flex-start;margin:12px 0"><input id="nu-ack" type="checkbox" style="width:auto;margin-top:3px"><span>J’ai noté mon code et mon identifiant.</span></label><button class="full" onclick="nuAck()">Terminer et sauvegarder</button></div>';
+  }else if(n&&n.on){
+    h+='<div class="card"><div class="t">Sauvegarde active</div><p class="m">'+(n.last?'Dernière sauvegarde : '+esc(new Date(n.last).toLocaleString('fr-FR')):'Pas encore de sauvegarde.')+'<br>Identifiant de la boutique : <b>'+esc(n.sid)+'</b>'+(n.lv?'<br>Les photos de produits ne sont pas sauvegardées (trop volumineuses).':'')+'</p>'+(isPro()?'<p class="m">Une copie est envoyée automatiquement chaque jour, quand vous avez internet.</p>':'<p class="m">⚠️ Votre Pro est terminé : la sauvegarde automatique est suspendue. Vous pouvez toujours restaurer.</p>')+'<button class="full" onclick="nuPush(1)">Sauvegarder maintenant</button><button class="ghost full" onclick="nuShow()">'+(NU.show?'Masquer':'Afficher')+' mon code</button>'+(NU.show?'<div style="font-size:22px;font-weight:700;text-align:center;margin:10px 0;word-break:break-all">'+esc(nuFmt(n.code))+'</div><button class="ghost full" onclick="nuCopy()">📋 Copier le code</button>':'')+'<button class="ghost full" onclick="nuOff()">Arrêter et supprimer la copie</button></div>';
+  }else{
+    h+='<div class="card"><div class="t">Sauvegarde automatique <span class="tag">Pro</span></div><p class="m">Une copie de votre carnet est envoyée chaque jour, quand vous avez internet. Elle est <b>chiffrée sur votre téléphone</b> avec un code que vous seul avez : nous ne pouvons pas la lire. Vous pouvez la supprimer quand vous voulez.</p><label style="display:flex;gap:8px;align-items:flex-start;margin:10px 0"><input id="nu-ok" type="checkbox" style="width:auto;margin-top:3px"><span>J’accepte l’envoi d’une copie chiffrée de mes données.</span></label><button class="full" onclick="nuOn()">Activer la sauvegarde</button></div>';
+  }
+  h+='<div class="card"><div class="t">Restaurer une sauvegarde</div><p class="m">Sur un nouveau téléphone, entrez l’identifiant de votre boutique et votre code de 16 caractères.</p><label>Identifiant de la boutique</label><input id="nu-rsid" autocapitalize="characters" autocomplete="off" placeholder="Ex. A7K3Q9"><label>Code de récupération</label><input id="nu-rcode" autocapitalize="characters" autocomplete="off" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="full" onclick="nuRestore()">Restaurer</button></div>';
+  return h;
+};
+var _vMore9=vMore;
+vMore=function(){
+  var h=_vMore9(),n=S.nuage;
+  var c='<div class="card"><div class="t">Sauvegarde dans le nuage <span class="tag">Pro</span></div><p class="m">'+(n&&n.on&&n.ack?(n.last?'Active. Dernière copie : '+esc(new Date(n.last).toLocaleDateString('fr-FR')):'Active.'):'Retrouvez vos données si vous perdez ou changez de téléphone.')+'</p><button class="full" style="margin-top:0" onclick="go(\'nuage\')">Ouvrir</button></div>';
+  var re=/<div class="card"><div class="t">Sauvegarde cloud<\/div>[\s\S]*?<\/button><\/div>/;
+  return re.test(h)?h.replace(re,c):h+c;
+};
+var _save9=save;
+save=function(){_save9();if(S.nuage&&S.nuage.on&&S.nuage.ack&&!NU.busy){clearTimeout(NU.t);NU.t=setTimeout(function(){nuPush(0)},90000)}};
+(function(){
+  if(location.hash.indexOf('#cat=')===0)return;
+  setTimeout(function(){try{var n=S.nuage;if(n&&n.on&&n.ack&&isPro()&&(n.last||'').slice(0,10)!==today())nuPush(0)}catch(e){}},8000);
+})();
+[['Sauvegarde dans le nuage','Cloud backup'],['Retrouvez vos ventes, votre stock et vos dettes si vous perdez ou changez de téléphone.','Get back your sales, stock and debts if you lose or change phone.'],['Retrouvez vos données si vous perdez ou changez de téléphone.','Get your data back if you lose or change phone.'],['Votre code de récupération','Your recovery code'],['Notez-le sur papier, avec l’identifiant de votre boutique : ','Write it on paper, with your shop ID: '],['Sans ce code, personne ne peut lire votre sauvegarde, pas même nous.','Without this code, nobody can read your backup, not even us.'],[' Si vous le perdez, la sauvegarde sera inutilisable.',' If you lose it, the backup will be unusable.'],['📋 Copier le code','📋 Copy the code'],['📤 Me l’envoyer sur WhatsApp','📤 Send it to me on WhatsApp'],['J’ai noté mon code et mon identifiant.','I wrote down my code and my ID.'],['Terminer et sauvegarder','Finish and back up'],['Sauvegarde active','Backup active'],['Dernière sauvegarde : ','Last backup: '],['Pas encore de sauvegarde.','No backup yet.'],['Identifiant de la boutique : ','Shop ID: '],['Les photos de produits ne sont pas sauvegardées (trop volumineuses).','Product photos are not backed up (too large).'],['Une copie est envoyée automatiquement chaque jour, quand vous avez internet.','A copy is sent automatically every day when you have internet.'],['⚠️ Votre Pro est terminé : la sauvegarde automatique est suspendue. Vous pouvez toujours restaurer.','⚠️ Your Pro has ended: automatic backup is paused. You can still restore.'],['Sauvegarder maintenant','Back up now'],['Afficher mon code','Show my code'],['Masquer mon code','Hide my code'],['Arrêter et supprimer la copie','Stop and delete the copy'],['Sauvegarde automatique','Automatic backup'],['Une copie de votre carnet est envoyée chaque jour, quand vous avez internet. Elle est ','A copy of your ledger is sent every day when you have internet. It is '],['chiffrée sur votre téléphone','encrypted on your phone'],[' avec un code que vous seul avez : nous ne pouvons pas la lire. Vous pouvez la supprimer quand vous voulez.',' with a code only you have: we cannot read it. You can delete it any time.'],['J’accepte l’envoi d’une copie chiffrée de mes données.','I agree to send an encrypted copy of my data.'],['Activer la sauvegarde','Turn on backup'],['Restaurer une sauvegarde','Restore a backup'],['Sur un nouveau téléphone, entrez l’identifiant de votre boutique et votre code de 16 caractères.','On a new phone, enter your shop ID and your 16-character code.'],['Code de récupération','Recovery code'],['Restaurer','Restore'],['Active. Dernière copie : ','Active. Last copy: '],['Sauvegarde faite.','Backup done.'],['Code copié.','Code copied.'],['Cochez la case pour confirmer votre accord.','Tick the box to confirm your consent.'],['Notez d’abord votre code, puis cochez la case.','Write down your code first, then tick the box.'],['Entrez l’identifiant de la boutique et le code de 16 caractères.','Enter the shop ID and the 16-character code.'],['Aucune sauvegarde pour cet identifiant.','No backup for this ID.'],['Code incorrect ou sauvegarde illisible.','Wrong code or unreadable backup.'],['Données restaurées.','Data restored.'],['Copie supprimée.','Copy deleted.'],['Suppression impossible. Réessayez avec internet.','Could not delete. Try again with internet.'],['Sauvegarde impossible pour le moment.','Backup not possible right now.'],['La sauvegarde automatique est une fonction Pro.','Automatic backup is a Pro feature.']].forEach(function(p){PH.push(p)});PH.sort(function(a,b){return b[0].length-a[0].length});
 
 XV.tuto=function(){
   return back('home')+'<h1>Comment ça marche</h1><p class="sub">Une visite de 35 secondes.</p><div class="card" style="padding:10px"><video controls playsinline preload="metadata" poster="tuto-poster.jpg" src="tuto.mp4" style="width:100%;border-radius:14px;background:#000;display:block"></video></div><p class="m">Notez vos ventes, suivez vos dettes, relancez vos clients et connaissez votre vrai bénéfice.</p>';
